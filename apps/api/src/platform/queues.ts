@@ -1,6 +1,7 @@
 import { Queue, Worker, type ConnectionOptions, type JobsOptions, type Processor } from 'bullmq';
 import { env } from './env.js';
 import { logger } from './logger.js';
+import { redisConnection } from './redis.js';
 
 export const QUEUE = {
   ADMIT_CARDS: 'admit-cards',
@@ -12,15 +13,14 @@ export const QUEUE = {
 export type QueueName = (typeof QUEUE)[keyof typeof QUEUE];
 
 function connectionOptions(): ConnectionOptions {
-  const u = new URL(env.REDIS_URL);
   return {
-    host: u.hostname,
-    port: Number(u.port || 6379),
-    username: u.username ? decodeURIComponent(u.username) : undefined,
-    password: u.password ? decodeURIComponent(u.password) : undefined,
-    tls: u.protocol === 'rediss:' ? {} : undefined,
+    ...redisConnection(),
+    // BullMQ workers hold a blocking connection (BLMOVE) and must never give
+    // up on retries; the custom backoff keeps reconnects gentle on managed
+    // Redis so a short outage does not turn into a reconnect storm.
     maxRetriesPerRequest: null,
     enableReadyCheck: false,
+    retryStrategy: (times: number) => Math.min(times * 200, 5000),
   } as ConnectionOptions;
 }
 
