@@ -5,7 +5,7 @@ Exam operations platform for the **Saptagiri State Recruitment Board** (a fictio
 > **Live URL:** _not yet deployed — see [Free hosting](#free-hosting-from-scratch) for the one-click Render + free managed services setup._
 > **Walkthrough video:** _link to be added before submission._
 
-Every screen in the web app is wired to the real API and database — there are no static mock screens. The UI follows the **Cerulean Ledger** theme from the Flowstep design.
+Every screen in the web app is wired to the real API and database — there are no static mock screens. The UI uses a restrained operational design: a cool light canvas, white cards with thin borders, deep-blue primary actions, Inter for text and IBM Plex Mono for identifiers and hashes.
 
 ---
 
@@ -105,21 +105,19 @@ All seeded applicants use `AP-26-100001` … `AP-26-100072`; their DOB is shown 
 
 | Route | Page | Highlights |
 | --- | --- | --- |
-| `/` | Landing | Cycle overview, live stats, scenario map, links to console and portal |
-| `/login` | Staff sign in | Role picker with demo credential hints |
-| `/portal` | Candidate portal | Admit card PDF/validity, result lookup, revision history, notifications |
+| `/` | Landing | Cycle overview, live stats from `/api/meta`, live operations preview, connected cycle record, links to console and portal |
+| `/login` | Sign in | Split staff/candidate sign-in with one-click demo staff account cards |
+| `/portal` | Candidate portal | Guest lookup (application number + DOB), admit card PDF/validity, result lookup with revision history and scoring history, notification attempts |
 | `/app/operations` | Operations overview | Live allocation/result/card counters, scheduled result banner, pending work |
 | `/app/candidates` | Candidates | Search/filter applicants, create applicants, update photo (triggers card reissue), profile drawer |
 | `/app/payments` | Payments | Fee stats, collect via gateway simulator, receipts, callback outcomes |
 | `/app/allocation` | Seat allocation | Run allocation, deterministic rerun, centre cancellation with reassignment preview |
 | `/app/admit-cards` | Admit cards | Bulk generate, batch progress, urgent reissue, stats, verify token, download PDF |
-| `/app/scoring` | Scoring & keys | Key versions, revise key (with dropped question), finalise, normalise, sheet review |
-| `/app/objections` | Objections | File objection, pay fee, resolve (upheld → refund, rejected keeps fee), duplicate guard |
-| `/app/results` | Results | Publication gate, schedule revision, publish, publish due, entries preview, stats, rebuild merit list |
-| `/app/notifications` | Notifications | Channel ladder stats, delivery coverage checker, attempts table |
-| `/app/departments` | Departments | Per-department status cards, simulate outage, signed webhook deliveries and payload viewer |
-| `/app/event-log` | Event log | Transactional outbox, flush, audit trail, trace explorer, admin simulator editor |
-| `/app/engineering` | Engineering | Health checks, deployment profile, injectable clock controls, DB footprint, verification commands |
+| `/app/scoring` | Scanning & scoring | Key versions, revise key (with dropped question), finalise, normalise, sheet worklist and manual review |
+| `/app/objections` | Key objections | File objection, pay fee, resolve (upheld → refund, rejected keeps fee), duplicate guard |
+| `/app/results` | Results | Publication gate, live snapshot, schedule/publish revision, merit list drawer, rebuild from evidence, revision history |
+| `/app/notifications` | Notifications | Channel coverage, delivery stats, attempts table with filters/search |
+| `/app/departments` | Departments | Department cards with routed candidates, outage toggle, delivery log with payload viewer |
 
 ---
 
@@ -248,11 +246,10 @@ apps/
       scripts/         migrate, seed, scenario (1–18), loadtest
       __tests__/       Vitest suites
     drizzle/           SQL migrations
-  web/                 React + Vite + Tailwind UI (Cerulean Ledger theme)
+  web/                 React + Vite + Tailwind UI (restrained light operational theme)
     src/pages/         Landing, Login, Portal, Operations, Candidates, Payments, Allocation,
-                       AdmitCards, Scoring, Objections, Results, Notifications, Departments,
-                       EventLog, Engineering
-    src/components/    StaffLayout, UI primitives
+                       AdmitCards, Scoring, Objections, Results, Notifications, Departments
+    src/components/    StaffLayout, UI primitives (cards, tables, modals, drawers, toasts)
     src/lib/           api client, auth, formatters
 docker/                SeaweedFS S3 config
 docker-compose.yml     One-command local platform

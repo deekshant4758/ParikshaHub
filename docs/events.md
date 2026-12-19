@@ -119,7 +119,7 @@ Producer column lists the service that writes the outbox row (always in the same
 - **Producer:** `services/scanning.ts` (hub chunk ingest)
 - **Aggregate:** sheet id
 - **Payload:** `{ sheetId, batchId, hubId }`
-- **Consumers:** none (the sheet is isolated and surfaced on the Engineering/Scoring views and trace explorer).
+- **Consumers:** none (the sheet is isolated and surfaced on the Scanning & scoring worklist and review queue).
 
 ### `score.sheet.scored` — v1
 
@@ -193,7 +193,7 @@ All queues share `DEFAULT_JOB_OPTS`: **attempts: 5**, **exponential backoff star
 
 ### Job & event traceability
 
-Every API request or worker run carries a `traceId` (`tr_...`). It is stored on audit rows, outbox events, queue job data, notification rows and department deliveries, and is returned in the `x-trace-id` response header. `GET /api/admin/traces/:traceId` stitches together audit entries and outbox events for a trace; the Event log page exposes the same lookup.
+Every API request or worker run carries a `traceId` (`tr_...`). It is stored on audit rows, outbox events, queue job data, notification rows and department deliveries, and is returned in the `x-trace-id` response header. `GET /api/admin/traces/:traceId` stitches together audit entries and outbox events for a trace; the Event log and Engineering pages are not part of the product UI, so this lookup is available through the API (and the scenario runner) only.
 
 ### Periodic sweepers (workers)
 

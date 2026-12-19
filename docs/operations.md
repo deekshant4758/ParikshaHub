@@ -203,7 +203,7 @@ Signals available today:
 | DB size / connections | provider metrics (Neon) or `pg_stat_activity` | Connections > 80% pool; storage > 80% quota |
 | DLX depth | RabbitMQ management (`parikshahub.dlx`) | Alert on any message |
 
-Every API response carries `x-trace-id`; `GET /api/admin/traces/:traceId` (Event log → Trace explorer) shows the audit entries and outbox events for one action, so an alert can be followed straight to the failing command.
+Every API response carries `x-trace-id`; `GET /api/admin/traces/:traceId` shows the audit entries and outbox events for one action, so an alert can be followed straight to the failing command. The developer-facing Event log and Engineering pages are not part of the product UI; use the API (or the scenario runner) for trace lookups.
 
 ---
 
@@ -251,7 +251,7 @@ The single biggest lever is messaging cost: use SMS only for the first attempt w
 | Worker killed mid-batch | Restart the worker; BullMQ retries locked jobs and `resumePendingWork` re-enqueues pending batches |
 | Worker only (simulate scoring outage) | `docker compose stop worker`; publication and lookups stay up on the read model; start it again to drain |
 | Department endpoint down | Toggle outage via `POST /api/admin/departments/:code/outage` or UI; deliveries back off and deliver when restored |
-| Freeze/set platform time | UI Engineering page or `POST /api/admin/clock { now: ISO|null }`; reset to wall clock when done |
+| Freeze/set platform time | `POST /api/admin/clock { now: ISO|null }` (developer API; the UI no longer exposes clock controls); reset to wall clock when done |
 | Outbox stalled | Check RabbitMQ; `POST /api/admin/outbox/flush`; when `RABBIT_URL` is empty the relay dispatches in-process |
 | Notifications not delivered | Check `notifications/stats`, run coverage check for the event key, inspect simulator drop rates, verify worker is running |
 | Result published at wrong time | Confirm revision `announcedAt` vs platform clock; lookups reject future revisions by design |

@@ -77,7 +77,7 @@ This document records the requirements I derived from the brief, the conflicts I
 ```mermaid
 flowchart LR
   subgraph Client[Browser]
-    Web["React + Vite SPA<br/>Cerulean Ledger theme"]
+    Web["React + Vite SPA<br/>light operational UI"]
   end
 
   subgraph API["API process (Express + TS)"]
