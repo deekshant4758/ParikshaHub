@@ -12,7 +12,9 @@ services:
     region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: sh -c "node apps/api/dist/scripts/migrate.js && node apps/api/dist/scripts/seed.js && node apps/api/dist/index.js"
+    # No dockerCommand: the Dockerfile CMD runs migrate + seed + server.
+    # Render's dockerCommand parsing treats the whole chained string as one
+    # executable, which fails with "not found".
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:

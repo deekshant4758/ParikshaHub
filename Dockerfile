@@ -20,4 +20,7 @@ COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/drizzle ./apps/api/drizzle
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 EXPOSE 4000
-CMD ["node", "apps/api/dist/index.js"]
+# Run migrations and the idempotent demo seed before starting the server.
+# Kept in the Dockerfile (not Render's dockerCommand) so the same image works
+# locally, in Compose, and on any Docker host.
+CMD ["sh", "-c", "node apps/api/dist/scripts/migrate.js && node apps/api/dist/scripts/seed.js && exec node apps/api/dist/index.js"]
