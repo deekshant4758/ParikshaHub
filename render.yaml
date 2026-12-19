@@ -1,0 +1,51 @@
+# Render blueprint — ParikshaHub on the free tier.
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> pick this repository.
+# Then fill the managed-service URLs in the dashboard (Neon Postgres,
+# Upstash Redis, optional CloudAMQP, Cloudflare R2 or any S3-compatible store).
+# See README.md "Free hosting from scratch".
+services:
+  - type: web
+    name: parikshahub
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: sh -c "node apps/api/dist/scripts/migrate.js && node apps/api/dist/scripts/seed.js && node apps/api/dist/index.js"
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: RUN_WORKERS
+        value: "1"
+      - key: STATIC_DIR
+        value: /app/apps/web/dist
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: QR_SECRET
+        generateValue: true
+      # --- Fill these in the Render dashboard (or link managed stores) ---
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      # Optional: leave empty to use the in-process event bus.
+      - key: RABBIT_URL
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      # Set to the public https://<service>.onrender.com origin after first deploy.
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: DEPT_WEBHOOK_BASE_URL
+        sync: false
