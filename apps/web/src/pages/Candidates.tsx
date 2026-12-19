@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BadgeCheck,
   Check,
@@ -183,6 +183,7 @@ function StatusBadge({ status }: { status: string }) {
 
 export default function Candidates() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const toast = useToast();
   const canRun = user?.role === 'admin' || user?.role === 'controller';
   const canMoney = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'controller';
@@ -390,13 +391,19 @@ export default function Candidates() {
   }
 
   const stats = overview?.stats;
+  const paidOrWaived = profile ? profile.paymentStatus === 'paid' || profile.paymentStatus === 'waived' : false;
+  const waitingForSeat = Boolean(profile && paidOrWaived && !profile.centreCode);
+  const allocatedWithoutCard = Boolean(profile && paidOrWaived && profile.centreCode && profile.cardVersion == null);
+  const photoNeedsUpdate = Boolean(
+    profile?.cardVersion != null && profile.cardPhotoVersion != null && profile.cardPhotoVersion < profile.applicant.photoVersion,
+  );
 
   return (
     <AppPage>
       <PageHeader
         eyebrow={
           <>
-            <Users className="size-3.5" /> Candidate ledger
+            <Users className="size-3.5" /> Candidates
           </>
         }
         title="Candidates"
@@ -618,7 +625,7 @@ export default function Candidates() {
                   ? `Last application received ${fmtDateTime(latestCreatedAt)}`
                   : 'No applications received yet'}
               </span>
-              <span>{fmtNumber(data?.total ?? 0)} total records in the ledger</span>
+              <span>{fmtNumber(data?.total ?? 0)} total applications</span>
             </div>
           </div>
         )}
@@ -715,12 +722,13 @@ export default function Candidates() {
                   disabled={profileBusy !== null}
                   onClick={() =>
                     profileAction('pay', async () => {
-                      const r = await api.post<{ requiresPayment?: boolean; result?: { status?: string }; message?: string }>('/api/sim/gateway/collect', { applicantId: profile.applicant.id });
-                      return r.message ?? (r.result?.status === 'paid' ? 'Payment confirmed at the simulated gateway' : 'Gateway callback processed');
+                      const r = await api.post<{ requiresPayment?: boolean; result?: { status?: string } }>('/api/sim/gateway/collect', { applicantId: profile.applicant.id });
+                      if (r.requiresPayment === false) return 'Fee is already confirmed or waived';
+                      return r.result?.status === 'paid' ? 'Fee payment confirmed' : 'Payment status updated';
                     })
                   }
                 >
-                  <CreditCard className="size-3.5" /> Pay at simulated gateway
+                  <CreditCard className="size-3.5" /> Confirm fee payment
                 </Button>
               )}
               {profile.cardVersion != null && (
@@ -734,17 +742,22 @@ export default function Candidates() {
                     )
                   }
                 >
-                  <Download className="size-3.5" /> Admit card PDF
+                  <Download className="size-3.5" /> Download admit card
                 </Button>
               )}
-              {canRun && profile.centreCode && (
+              {waitingForSeat && canRun && (
+                <Button variant="outline" onClick={() => navigate('/app/allocation')}>
+                  <MapPin className="size-3.5" /> Open seat allocation
+                </Button>
+              )}
+              {profile.centreCode && paidOrWaived && canRun && (
                 <Button
-                  variant="outline"
+                  variant={allocatedWithoutCard ? 'default' : 'outline'}
                   loading={profileBusy === 'reissue'}
                   disabled={profileBusy !== null}
                   onClick={() => setConfirmAction('reissue')}
                 >
-                  <Send className="size-3.5" /> Reissue card
+                  <Send className="size-3.5" /> {allocatedWithoutCard ? 'Generate admit card' : 'Reissue card'}
                 </Button>
               )}
               <Button
@@ -785,15 +798,50 @@ export default function Candidates() {
               </div>
             </div>
 
+            {profile.status === 'Action required' && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs leading-5 text-amber-900">
+                <div className="font-semibold">Action needed</div>
+                <div className="mt-1">
+                  {!paidOrWaived
+                    ? 'The fee payment is still pending. Confirm the payment here, or ask the candidate to complete it, before a seat can be allocated.'
+                    : photoNeedsUpdate
+                      ? 'The current admit card was issued with an older photo. Update the photo or generate a new card to clear this.'
+                      : 'This application needs attention before an admit card can be issued.'}
+                </div>
+              </div>
+            )}
+
+            {profile.status === 'Under review' && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs leading-5 text-amber-900">
+                <div className="font-semibold">What happens next</div>
+                {waitingForSeat ? (
+                  <div className="mt-1">
+                    The fee is confirmed, but no seat is available yet because all seats in the preferred districts are full. Add seats
+                    on the{' '}
+                    <Link to="/app/allocation" className="font-medium underline underline-offset-2 hover:text-amber-950">
+                      Seat allocation
+                    </Link>{' '}
+                    page, then run allocation again.
+                  </div>
+                ) : allocatedWithoutCard ? (
+                  <div className="mt-1">
+                    The seat is allocated. Use <span className="font-medium">Generate admit card</span> below to create the candidate&apos;s hall ticket now.
+                  </div>
+                ) : (
+                  <div className="mt-1">This application is waiting for the next step. Check the details below.</div>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {[
                 {
-                  label: 'Fee status',
-                  value: <Badge tone={statusTone(profile.paymentStatus ?? 'pending')}>{titleCase(profile.paymentStatus ?? 'not started')}</Badge>,
+                  label: 'Fee',
+                  value: <Badge tone={statusTone(profile.paymentStatus ?? 'pending')}>{titleCase(profile.paymentStatus ?? 'not_started')}</Badge>,
                 },
                 { label: 'Fee amount', value: <span className="tabular">{profile.paymentAmountPaise != null ? inr(profile.paymentAmountPaise) : '—'}</span> },
-                { label: 'Admit card', value: <span className="tabular">{profile.cardVersion != null ? `v${profile.cardVersion}` : '—'}</span> },
-                { label: 'Photo version', value: <span className="tabular">v{profile.applicant.photoVersion}</span> },
+                { label: 'Admit card', value: <span>{profile.cardVersion != null ? 'Issued' : 'Not issued'}</span> },
+                { label: 'Photo', value: <span>{photoNeedsUpdate ? 'Needs update' : 'Up to date'}</span> },
               ].map((tile) => (
                 <div key={tile.label} className="rounded-lg border border-border p-3">
                   <div className="text-[11px] text-muted-foreground">{tile.label}</div>
@@ -811,17 +859,17 @@ export default function Candidates() {
                 {profile.paymentStatus === 'paid' || profile.paymentStatus === 'waived' ? (
                   <div className="flex items-center gap-2 text-slate-700">
                     <BadgeCheck className="size-4 shrink-0 text-emerald-600" />
-                    Fee {profile.paymentStatus === 'waived' ? 'waived at intake' : 'confirmed via gateway'} — eligible for allocation.
+                    Fee {profile.paymentStatus === 'waived' ? 'waived' : 'confirmed'} — ready for seat allocation.
                   </div>
                 ) : profile.paymentStatus === 'created' ? (
                   <>
-                    Payment opened but not yet confirmed. Retried gateway callbacks still settle this fee at most once.
+                    Payment was started but is not confirmed yet. Confirm it from this record or the Payments page.
                     {profile.refundStatus && profile.refundStatus !== 'none' && (
                       <span className="ml-1">Refund status: <span className="font-medium text-slate-700">{profile.refundStatus}</span>.</span>
                     )}
                   </>
                 ) : (
-                  'No fee record opened yet. Finance can start a checkout for ₹500 from this record or the Payments workspace.'
+                  'No fee record yet. Finance can collect the fee from this record or the Payments page.'
                 )}
               </div>
             </section>
@@ -851,23 +899,25 @@ export default function Candidates() {
                       </span>
                       <div>
                         <div className="text-xs font-medium text-slate-800">
-                          {profile.cardVersion != null ? `Active admit card · version ${profile.cardVersion}` : 'Admit card not generated yet'}
+                          {profile.cardVersion != null ? `Admit card issued · update ${profile.cardVersion}` : 'Admit card not issued yet'}
                         </div>
                         <div className="mt-0.5 text-[11px] text-muted-foreground">
                           {profile.cardVersion != null
-                            ? `Issued ${fmtDateTime(profile.cardIssuedAt)} · photo v${profile.cardPhotoVersion ?? '—'} vs current v${profile.applicant.photoVersion}`
-                            : 'Generate admit cards from the Admit cards workspace, or reissue after allocation.'}
+                            ? `Issued ${fmtDateTime(profile.cardIssuedAt)}${photoNeedsUpdate ? ' · issued with an older photo' : ''}`
+                            : profile.centreCode && paidOrWaived
+                              ? 'Seat is allocated. Generate the card from this record or the Admit cards page.'
+                              : 'A card can be issued once the fee is confirmed and a seat is allocated.'}
                         </div>
                       </div>
                     </div>
-                    {profile.cardVersion != null && profile.cardPhotoVersion != null && profile.cardPhotoVersion < profile.applicant.photoVersion && (
-                      <Badge tone="warning">Photo changed — reissue needed</Badge>
-                    )}
+                    {photoNeedsUpdate && <Badge tone="warning">New card needed</Badge>}
                   </div>
                 </div>
               ) : (
                 <div className="px-4 py-3.5 text-xs leading-5 text-muted-foreground">
-                  Not allocated yet. Run seat allocation to place this candidate; admit cards become available after payment and allocation.
+                  {paidOrWaived
+                    ? 'No seat allocated yet. All seats in the preferred districts are full; add capacity on the Seat allocation page and run allocation again.'
+                    : 'Not allocated yet. A seat is allocated after the fee is confirmed.'}
                 </div>
               )}
             </section>
@@ -910,11 +960,19 @@ export default function Candidates() {
       <Modal
         open={confirmAction !== null}
         onClose={() => setConfirmAction(null)}
-        title={confirmAction === 'photo' ? 'Update candidate photo?' : 'Reissue admit card?'}
+        title={
+          confirmAction === 'photo'
+            ? 'Update candidate photo?'
+            : profile?.cardVersion == null
+              ? 'Generate admit card?'
+              : 'Replace admit card?'
+        }
         description={
           confirmAction === 'photo'
-            ? 'This bumps the photo version. An active admit card is invalidated immediately and a fresh card is queued in the urgent lane.'
-            : 'The current admit card is invalidated immediately and a new version is queued ahead of any bulk generation.'
+            ? 'The photo on file is replaced. If an admit card is already issued, it stops working and a fresh card is created automatically.'
+            : profile?.cardVersion == null
+              ? 'A fresh admit card will be created for this candidate. It will be ready shortly and available for download from the candidate portal.'
+              : 'The current admit card will stop working immediately and a replacement card will be created right away.'
         }
         size="sm"
         footer={
@@ -929,19 +987,22 @@ export default function Candidates() {
                 if (!selectedId || !profile) return;
                 if (confirmAction === 'photo') {
                   void profileAction('photo', async () => {
-                    const r = await api.post(`/api/candidates/${selectedId}/photo`);
-                    return `Photo updated to v${r.photoVersion ?? 'next'} — card reissue queued if needed`;
+                    await api.post(`/api/candidates/${selectedId}/photo`);
+                    return profile.cardVersion != null ? 'Photo updated — a new card is being created' : 'Photo updated';
                   });
                 } else {
                   void profileAction('reissue', async () => {
-                    await api.post('/api/admit-cards/reissue', { applicantId: selectedId, reason: 'manual_reissue_from_profile' });
-                    return 'Admit card reissue queued in the urgent lane';
+                    await api.post('/api/admit-cards/reissue', {
+                      applicantId: selectedId,
+                      reason: profile.cardVersion == null ? 'manual_generation_from_profile' : 'manual_reissue_from_profile',
+                    });
+                    return profile.cardVersion == null ? 'Admit card generation started' : 'Replacement admit card is being created';
                   });
                 }
               }}
             >
               {confirmAction === 'photo' ? <RefreshCw className="size-3.5" /> : <Send className="size-3.5" />}
-              {confirmAction === 'photo' ? 'Update photo & reissue' : 'Reissue card'}
+              {confirmAction === 'photo' ? 'Update photo' : profile?.cardVersion == null ? 'Generate card' : 'Replace card'}
             </Button>
           </>
         }
@@ -951,7 +1012,7 @@ export default function Candidates() {
             <div className="text-[13px] font-medium text-slate-900">{profile.applicant.name}</div>
             <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{profile.applicant.applicationNo}</div>
             {profile.cardVersion != null && (
-              <div className="mt-2 text-muted-foreground">Current card: version {profile.cardVersion} · photo v{profile.cardPhotoVersion ?? '—'}</div>
+              <div className="mt-2 text-muted-foreground">Current card: update {profile.cardVersion}</div>
             )}
           </div>
         )}

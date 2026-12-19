@@ -42,75 +42,75 @@ interface Meta {
 }
 
 const NAV_LINKS = [
-  { href: '#platform', label: 'Platform' },
-  { href: '#workflow', label: 'Workflow' },
-  { href: '#governance', label: 'Governance' },
+  { href: '#platform', label: 'Features' },
+  { href: '#workflow', label: 'How it works' },
+  { href: '#governance', label: 'Result checks' },
 ];
 
 const FEATURES = [
   {
     icon: Users,
-    title: 'Candidate & fee ledger',
-    body: 'Every application, fee status, waiver and accessibility flag lives on one record — ready for allocation the moment it is confirmed.',
-    points: ['Fee retries never double-charge', 'Waivers confirmed at intake', 'Full application history'],
+    title: 'Candidates & fees',
+    body: 'Every application, fee status, waiver and accessibility need lives on one record — ready for seat allocation as soon as the fee is confirmed.',
+    points: ['Fee retries never double-charge', 'Waivers recorded at intake', 'Full application history'],
   },
   {
     icon: IdCard,
     title: 'Centres & admit cards',
-    body: 'Allocate seats by preference under a hard capacity limit, then issue, reissue and verify admit cards without manual spreadsheets.',
-    points: ['Accessible seats reserved first', 'Centre changes re-seat only those affected', 'Urgent reissue lane for photo updates'],
+    body: 'Allocate seats by preference within each centre’s capacity, then issue and replace admit cards without spreadsheets.',
+    points: ['Accessible seats reserved first', 'Centre changes move only affected candidates', 'Photo updates get a new card right away'],
   },
   {
     icon: FileCheck2,
     title: 'Evaluation & results',
-    body: 'Track every answer sheet from hub upload to normalised score, then publish an immutable result revision at the announced minute.',
-    points: ['Resumable chunked uploads', 'Versioned keys and normalisation', 'Signed department webhooks'],
+    body: 'Track every answer sheet from upload to final marks, then publish results at the announced time with a clear record of any later correction.',
+    points: ['Uploads resume after interruption', 'Answer key and shift adjustments tracked', 'Department updates delivered reliably'],
   },
 ];
 
 const WORKFLOW = [
   {
     step: '01',
-    title: 'Intake & fees',
-    body: 'Capture applications, confirm fees or waivers once, and build a clean candidate ledger.',
+    title: 'Applications & fees',
+    body: 'Record applications, confirm fees or waivers once and keep one clean candidate record.',
     tags: ['Applications', 'Payments', 'Waivers'],
   },
   {
     step: '02',
     title: 'Centres & admit cards',
-    body: 'Run preference-first seat allocation and generate admit cards in background batches.',
-    tags: ['Allocation', 'Admit cards', 'Reissue'],
+    body: 'Allocate seats by preference and issue admit cards in the background.',
+    tags: ['Allocation', 'Admit cards', 'Replacements'],
   },
   {
     step: '03',
     title: 'Evaluation & scoring',
-    body: 'Ingest hub uploads, manage answer-key versions, score sheets and normalise across shifts.',
-    tags: ['Uploads', 'Scoring', 'Normalisation'],
+    body: 'Upload scanned sheets, manage answer key updates, score papers and adjust marks across shifts.',
+    tags: ['Uploads', 'Scoring', 'Shift adjustment'],
   },
   {
     step: '04',
     title: 'Approval & results',
-    body: 'Publish a gated result revision and reach candidates across SMS, WhatsApp and email.',
-    tags: ['Gate', 'Snapshots', 'Notifications'],
+    body: 'Publish results only when every check passes, and notify candidates by SMS, WhatsApp and email.',
+    tags: ['Checks', 'Results', 'Notifications'],
   },
 ];
 
 const GATES = [
   {
     title: 'Every sheet accounted for',
-    body: 'A result revision cannot open until every scorable sheet is evaluated against the final answer key.',
+    body: 'Results cannot open until every scorable sheet is evaluated against the final answer key.',
   },
   {
-    title: 'Every re-score normalised',
-    body: 'A revised key recomputes shift statistics and records a new immutable normalisation version.',
+    title: 'Every correction applied',
+    body: 'A revised answer key recalculates shift statistics and records the new marks for everyone affected.',
   },
   {
     title: 'Every candidate reached',
-    body: 'Notifications try SMS, then WhatsApp, then email — and never duplicate on the same channel.',
+    body: 'Notifications go out by SMS, then WhatsApp, then email — with no duplicate messages.',
   },
   {
-    title: 'Every webhook signed',
-    body: 'Department callbacks carry HMAC signatures and retry with backoff through partner outages.',
+    title: 'Every department update delivered',
+    body: 'Updates to partner departments are signed and retried if a partner system is temporarily down.',
   },
 ];
 
@@ -148,7 +148,7 @@ export default function Landing() {
   const statEligible = summary ? fmtNumber(summary.eligible) : '—';
   const statAllocated = summary ? fmtNumber(summary.allocated) : '—';
   const statUnallocated = summary ? fmtNumber(summary.unallocated) : '—';
-  const statRevision = published ? `v${published.revisionNo}` : '—';
+  const statRevision = published ? `Update ${published.revisionNo}` : '—';
 
   const seatsPct = eligible > 0 ? Math.round((allocated / eligible) * 100) : 0;
   const firstPrefPct = allocated > 0 ? Math.round((firstPref / allocated) * 100) : 0;
@@ -180,7 +180,7 @@ export default function Landing() {
             </Link>
             <Link to="/login">
               <Button>
-                Open live walkthrough <ArrowRight className="size-3.5" />
+                Explore the demo <ArrowRight className="size-3.5" />
               </Button>
             </Link>
           </div>
@@ -213,7 +213,7 @@ export default function Landing() {
               </Link>
               <Link to="/login" onClick={() => setMenuOpen(false)} className="mt-2">
                 <Button className="w-full">
-                  Open live walkthrough <ArrowRight className="size-3.5" />
+                  Explore the demo <ArrowRight className="size-3.5" />
                 </Button>
               </Link>
             </div>
@@ -230,16 +230,16 @@ export default function Landing() {
               {boardLabel} · {cycleLabel}
             </div>
             <h1 className="mt-5 text-balance text-[40px] font-semibold leading-[1.06] tracking-[-0.04em] text-slate-900 sm:text-[50px] xl:text-[54px]">
-              One operating picture for every examination cycle.
+              One place to run the full examination cycle.
             </h1>
             <p className="mt-5 max-w-[540px] text-pretty text-[15px] leading-7 text-slate-600">
               ParikshaHub connects applications, fees, seat allocation, admit cards, evaluation and results in one
-              auditable workflow — so your board moves quickly without losing control.
+              clear workflow — so your board moves quickly without losing control.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link to="/login">
                 <Button size="lg" className="px-4">
-                  Open live walkthrough <ArrowRight className="size-4" />
+                  Explore the demo <ArrowRight className="size-4" />
                 </Button>
               </Link>
               <Link to="/portal">
@@ -250,13 +250,13 @@ export default function Landing() {
             </div>
             <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px] text-slate-500">
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-primary" /> Live demo with seeded data
+                <ShieldCheck className="size-3.5 text-primary" /> Demo with sample data
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <LockKeyhole className="size-3.5 text-primary" /> Idempotent writes &amp; signed webhooks
+                <LockKeyhole className="size-3.5 text-primary" /> Every action recorded securely
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Check className="size-3.5 text-primary" /> Simulated payment, messaging &amp; scanning partners
+                <Check className="size-3.5 text-primary" /> No real payments are processed
               </span>
             </div>
 
@@ -271,7 +271,7 @@ export default function Landing() {
               </div>
               <div className="pl-4">
                 <div className="text-[21px] font-semibold tracking-[-0.03em] text-slate-900 tabular">{statRevision}</div>
-                <div className="mt-0.5 text-[11px] text-slate-500">result revision live</div>
+                <div className="mt-0.5 text-[11px] text-slate-500">results published</div>
               </div>
             </div>
           </div>
@@ -301,10 +301,10 @@ export default function Landing() {
                     <span className="text-[11px] font-semibold tracking-[-0.01em] text-slate-800">ParikshaHub</span>
                   </div>
                   <div className="mt-3 rounded-md border border-border bg-white px-2 py-1.5">
-                    <div className="text-[8px] font-semibold uppercase tracking-[0.09em] text-slate-400">Active cycle</div>
+                    <div className="text-[8px] font-semibold uppercase tracking-[0.09em] text-slate-400">Current cycle</div>
                     <div className="mt-0.5 whitespace-nowrap text-[9.5px] font-semibold tracking-[-0.01em] text-slate-700">{cycleLabel}</div>
                     <div className="mt-1 flex items-center gap-1 text-[8.5px] text-slate-500">
-                      <span className="size-1 rounded-full bg-emerald-500" /> Application review
+                      <span className="size-1 rounded-full bg-emerald-500" /> In progress
                     </div>
                   </div>
                   <div className="mt-3 space-y-0.5">
@@ -316,12 +316,12 @@ export default function Landing() {
                       <span className="text-[9px] tabular text-slate-400">{summary ? summary.eligible : '—'}</span>
                     </div>
                     <div className="flex items-center justify-between rounded-md px-2 py-1.5 text-[10px] text-slate-500">
-                      <span className="flex items-center gap-1.5"><MapPinned className="size-3 text-slate-400" /> Allocation</span>
+                      <span className="flex items-center gap-1.5"><MapPinned className="size-3 text-slate-400" /> Seat allocation</span>
                       <span className="rounded bg-amber-50 px-1 text-[9px] tabular text-amber-700">{summary ? summary.unallocated : '—'}</span>
                     </div>
                     <div className="flex items-center justify-between rounded-md px-2 py-1.5 text-[10px] text-slate-500">
                       <span className="flex items-center gap-1.5"><Trophy className="size-3 text-slate-400" /> Results</span>
-                      <span className="text-[9px] tabular text-slate-400">{published ? `v${published.revisionNo}` : '—'}</span>
+                      <span className="text-[9px] tabular text-slate-400">{published ? `Update ${published.revisionNo}` : '—'}</span>
                     </div>
                   </div>
                 </div>
@@ -330,11 +330,11 @@ export default function Landing() {
                 <div className="min-w-0 p-4 sm:p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-[8.5px] font-semibold uppercase tracking-[0.12em] text-primary">Operations overview</div>
+                      <div className="text-[8.5px] font-semibold uppercase tracking-[0.12em] text-primary">Overview</div>
                       <div className="mt-0.5 text-[14px] font-semibold tracking-[-0.02em] text-slate-900">{cycleLabel}</div>
                     </div>
                     <span className="rounded-md border border-border bg-white px-2 py-1 text-[9px] font-medium text-slate-500">
-                      {run ? run.runNo : 'No run yet'}
+                      {run ? 'Allocation done' : 'Not started'}
                     </span>
                   </div>
 
@@ -342,8 +342,8 @@ export default function Landing() {
                     {[
                       { label: 'Applications', value: statEligible },
                       { label: 'Seats allocated', value: statAllocated },
-                      { label: 'Unallocated', value: statUnallocated },
-                      { label: 'Result revision', value: statRevision },
+                      { label: 'Waiting for a seat', value: statUnallocated },
+                      { label: 'Results', value: published ? `Update ${published.revisionNo}` : 'Not published' },
                     ].map((s) => (
                       <div key={s.label} className="rounded-lg border border-border bg-white px-3 py-2.5">
                         <div className="text-[9px] font-medium text-slate-500">{s.label}</div>
@@ -354,13 +354,13 @@ export default function Landing() {
 
                   <div className="mt-2.5 rounded-lg border border-border bg-white p-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10.5px] font-semibold text-slate-800">Workload &amp; throughput</span>
-                      <span className="text-[8.5px] text-slate-400">Live snapshot</span>
+                      <span className="text-[10.5px] font-semibold text-slate-800">Progress at a glance</span>
+                      <span className="text-[8.5px] text-slate-400">Current</span>
                     </div>
                     <div className="mt-2.5 space-y-2.5">
                       {[
                         { label: 'Seats allocated', value: `${allocated} / ${eligible}`, pct: seatsPct },
-                        { label: 'First-preference placement', value: `${firstPref} / ${allocated}`, pct: firstPrefPct },
+                        { label: 'Placed at 1st preference', value: `${firstPref} / ${allocated}`, pct: firstPrefPct },
                         { label: 'Accessible seats placed', value: `${accessiblePlaced} / ${accessible}`, pct: accessiblePct },
                       ].map((row) => (
                         <div key={row.label}>
@@ -379,18 +379,18 @@ export default function Landing() {
                   <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-border bg-[#fafbfc] px-3 py-2 text-[9px] text-slate-500">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="size-1.5 rounded-full bg-emerald-500" />
-                      {run ? 'Allocation complete' : 'Awaiting allocation'}
+                      {run ? 'Seats allocated' : 'Awaiting allocation'}
                     </span>
-                    <span>{published ? `Result rev. v${published.revisionNo} published` : 'No result published'}</span>
+                    <span>{published ? `Results published (update ${published.revisionNo})` : 'No result published yet'}</span>
                   </div>
                 </div>
               </div>
             </div>
             <div className="mt-2.5 flex items-center justify-between px-1 text-[11px] text-slate-500">
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-emerald-500" /> Live preview from the seeded demo cycle
+                <span className="size-1.5 rounded-full bg-emerald-500" /> Live preview from the sample data cycle
               </span>
-              <span className="font-mono text-[10px] text-slate-400">/api/meta</span>
+              <span className="text-[10px] text-slate-400">Updates automatically</span>
             </div>
           </div>
         </div>
@@ -405,8 +405,8 @@ export default function Landing() {
               One operating picture. Every decision in context.
             </h2>
             <p className="mt-3 text-pretty text-[14px] leading-6 text-slate-600">
-              Replace spreadsheets, inbox handoffs and late-night reconciliations with a single system of record built
-              for high-stakes public examinations.
+              Replace spreadsheets, email hand-offs and late reconciliation with one clear record built for
+              high-stakes public examinations.
             </p>
           </div>
 
@@ -438,7 +438,7 @@ export default function Landing() {
           <div className="rounded-xl border border-border bg-white p-5 shadow-soft sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground">Connected cycle record</div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground">Cycle at a glance</div>
                 <div className="mt-1 text-[15px] font-semibold tracking-[-0.015em] text-slate-900">{cycleLabel}</div>
               </div>
               <Badge tone="success" dot>In review</Badge>
@@ -456,7 +456,7 @@ export default function Landing() {
                 {
                   icon: CircleDollarSign,
                   title: 'Fee confirmed',
-                  meta: 'Every confirmed fee carries one ledger entry and gateway reference',
+                  meta: 'Each confirmed fee is recorded once against the candidate',
                   state: 'Done',
                   tone: 'success' as const,
                 },
@@ -472,14 +472,14 @@ export default function Landing() {
                 {
                   icon: IdCard,
                   title: 'Admit card issued',
-                  meta: 'Only allocated candidates receive an active card version',
+                  meta: 'Only allocated candidates can receive an admit card',
                   state: 'Linked',
                   tone: 'neutral' as const,
                 },
                 {
                   icon: ScanLine,
                   title: 'Answer sheet scored',
-                  meta: 'Uploads are idempotent and resume out of order across hubs',
+                  meta: 'Scanned sheets can arrive in any order and uploads resume if interrupted',
                   state: 'Linked',
                   tone: 'neutral' as const,
                 },
@@ -487,8 +487,8 @@ export default function Landing() {
                   icon: Trophy,
                   title: 'Result published',
                   meta: published
-                    ? `Revision ${published.revisionNo} is live with an immutable merit snapshot`
-                    : 'No result revision published yet',
+                    ? `Update ${published.revisionNo} is live and shows the same result to every candidate`
+                    : 'No result update published yet',
                   state: published ? 'Live' : 'Pending',
                   tone: published ? ('success' as const) : ('neutral' as const),
                 },
@@ -511,27 +511,27 @@ export default function Landing() {
           </div>
 
           <div>
-            <div className="text-[10.5px] font-semibold uppercase tracking-[0.13em] text-primary">Connected by default</div>
+            <div className="text-[10.5px] font-semibold uppercase tracking-[0.13em] text-primary">Connected end to end</div>
             <h2 className="mt-3 text-balance text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-slate-900 sm:text-[34px]">
               One record follows the candidate from intake to result.
             </h2>
             <p className="mt-3 text-pretty text-[14px] leading-6 text-slate-600">
-              Most exam failures are not single mistakes — they are handoffs. ParikshaHub keeps every downstream step
+              Most exam failures are not single mistakes — they are handovers. ParikshaHub keeps every downstream step
               anchored to the same candidate, payment and centre record.
             </p>
             <div className="mt-7 space-y-4">
               {[
                 {
-                  title: 'No re-keying between modules',
-                  body: 'Confirming a fee or reserving an accessible seat updates the exact record allocation and admit cards read from.',
+                  title: 'No re-keying between sections',
+                  body: 'Confirming a fee or reserving an accessible seat updates the same record used by seat allocation and admit cards.',
                 },
                 {
-                  title: 'Actions cascade safely',
-                  body: 'Cancelling a centre re-seats only the candidates assigned there, invalidates only their cards and queues replacements ahead of bulk batches.',
+                  title: 'Changes stay contained',
+                  body: 'Closing a centre moves only the candidates assigned there and replaces only their admit cards, leaving everyone else untouched.',
                 },
                 {
                   title: 'Every change leaves a trail',
-                  body: 'State transitions capture who acted, when and why — so a revision can always be explained, not just published.',
+                  body: 'Each step records who acted, when and why — so any result update can always be explained, not just published.',
                 },
               ].map((b) => (
                 <div key={b.title} className="flex gap-3">
@@ -554,13 +554,13 @@ export default function Landing() {
         <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div className="max-w-[620px]">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.13em] text-primary">The workflow</div>
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.13em] text-primary">How it works</div>
               <h2 className="mt-3 text-balance text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-slate-900 sm:text-[34px]">
-                Four stages. One continuous run.
+                Four stages. One continuous flow.
               </h2>
             </div>
             <p className="max-w-[360px] text-[13px] leading-5 text-slate-600">
-              Each stage inherits the context of the last. Nothing is re-entered, and every handoff is already recorded.
+              Each stage picks up from the last. Nothing is re-entered, and every hand-off is already recorded.
             </p>
           </div>
 
@@ -591,17 +591,17 @@ export default function Landing() {
         <div className="mx-auto grid max-w-[1200px] gap-10 px-5 sm:px-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14">
           <div>
             <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.13em] text-sky-300">
-              <ShieldCheck className="size-3.5" /> Integrity gates
+              <ShieldCheck className="size-3.5" /> Result checks
             </div>
             <h2 className="mt-3 text-balance text-[30px] font-semibold leading-[1.12] tracking-[-0.03em] text-white sm:text-[36px]">
-              Trust is operational.
+              Trust is built in.
             </h2>
             <p className="mt-4 max-w-[420px] text-pretty text-[14px] leading-6 text-blue-100/80">
-              A result is a public promise. ParikshaHub will not release a revision until every sheet, score and
-              normalisation step agrees — then serves the same snapshot to everyone at the announced minute.
+              A result is a public promise. ParikshaHub will not release a result update until every sheet, score and
+              shift adjustment agrees — then shows the same result to everyone at the announced time.
             </p>
             <div className="mt-7 flex flex-wrap gap-2">
-              {['Immutable revisions', 'Idempotent writes', 'Signed webhooks'].map((t) => (
+              {['Locked result updates', 'Every action recorded', 'Secure department updates'].map((t) => (
                 <span key={t} className="rounded-md border border-white/15 px-2.5 py-1 text-[11px] text-blue-100/85">
                   {t}
                 </span>
@@ -613,7 +613,7 @@ export default function Landing() {
             {GATES.map((g, i) => (
               <div key={g.title} className="bg-[#0b2b66] p-5">
                 <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-sky-300">
-                  <LockKeyhole className="size-3.5" /> Gate {i + 1}
+                  <LockKeyhole className="size-3.5" /> Check {i + 1}
                 </div>
                 <div className="mt-2.5 text-[13.5px] font-semibold tracking-[-0.01em] text-white">{g.title}</div>
                 <div className="mt-1.5 text-[12.5px] leading-5 text-blue-100/75">{g.body}</div>
@@ -630,17 +630,17 @@ export default function Landing() {
             <div>
               <div className="text-[10.5px] font-semibold uppercase tracking-[0.13em] text-primary">Ready when you are</div>
               <h2 className="mt-2.5 max-w-[600px] text-balance text-[26px] font-semibold leading-[1.2] tracking-[-0.03em] text-slate-900 sm:text-[30px]">
-                Run your next examination cycle on one operating picture.
+                Run your next examination cycle from one place.
               </h2>
               <p className="mt-2.5 max-w-[560px] text-[13.5px] leading-6 text-slate-600">
-                Explore the live demo with seeded data across every stage of the cycle — from candidate intake through
+                Explore the demo with sample data across every stage of the cycle — from candidate intake through
                 published results. No setup required.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 lg:flex-col lg:items-stretch">
               <Link to="/login">
                 <Button size="lg">
-                  Open live walkthrough <ArrowRight className="size-4" />
+                  Explore the demo <ArrowRight className="size-4" />
                 </Button>
               </Link>
               <Link to="/portal">
@@ -667,7 +667,7 @@ export default function Landing() {
                 {l.label}
               </a>
             ))}
-            <Link to="/login" className="transition-colors hover:text-slate-900">Staff sign in</Link>
+            <Link to="/login" className="transition-colors hover:text-slate-900">Sign in</Link>
             <Link to="/portal" className="transition-colors hover:text-slate-900">Candidate portal</Link>
           </div>
         </div>

@@ -23,6 +23,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { api, apiFetch, qs } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { cn, fmtDate, fmtDateTime, fmtNumber, inr, statusTone, titleCase } from '../lib/format';
 import {
   Badge,
@@ -154,6 +155,7 @@ function ChannelLabel({ channel }: { channel: string }) {
 
 export default function Portal() {
   const toast = useToast();
+  const { user, logout } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as TabKey | null) ?? 'admit-card';
   const [tab, setTab] = useState<TabKey>(TABS.some((t) => t.value === initialTab) ? initialTab : 'admit-card');
@@ -348,7 +350,7 @@ export default function Portal() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `admit-card-${submitted.applicationNo}-v${card?.card?.version ?? '1'}.pdf`;
+      a.download = `admit-card-${submitted.applicationNo}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -374,7 +376,7 @@ export default function Portal() {
       case 'not_published':
         return { title: 'Results are not published yet', body: 'Nothing is visible before the announced publication time. Check back after the board announces results.' };
       case 'not_evaluated':
-        return { title: 'No result record for this application', body: `Revision ${result.revisionNo ?? ''} is live, but your roll has no evaluated result. Contact the board helpdesk if you attended the exam.` };
+        return { title: 'No result record for this application', body: 'Results are published, but your application number has no evaluated result. Contact the board helpdesk if you attended the exam.' };
       case 'invalid_credentials':
         return { title: 'We could not verify these details', body: 'The application number and date of birth did not match our records.' };
       default:
@@ -398,6 +400,24 @@ export default function Portal() {
             <Link to="/" className="mr-1 hidden items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex">
               <ArrowLeft className="size-3.5" /> Home
             </Link>
+            {user?.role === 'candidate' && (
+              <>
+                <span className="hidden text-xs text-muted-foreground sm:inline">
+                  Signed in as <span className="font-medium text-slate-700">{user.name}</span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    logout();
+                    resetLookup();
+                    toast.success('Signed out', 'You can now sign in with another account.');
+                  }}
+                >
+                  Sign out
+                </Button>
+              </>
+            )}
             <Link to="/login">
               <Button variant="outline" size="sm">
                 <LockKeyhole className="size-3.5" /> Staff sign in
@@ -489,17 +509,17 @@ export default function Portal() {
                     {
                       icon: IdCard,
                       title: 'Admit card status',
-                      body: 'See whether your hall ticket is queued, generated or replaced, and download the latest valid PDF the moment it is ready.',
+                      body: 'See whether your hall ticket is being prepared or ready, and download the latest valid PDF as soon as it is issued.',
                     },
                     {
                       icon: Trophy,
                       title: 'Result & merit rank',
-                      body: 'See your rank and normalised marks with a plain-language note whenever a revised key or normalisation changes your marks.',
+                      body: 'See your rank and marks, with a plain-language note whenever a correction changes your marks.',
                     },
                     {
                       icon: Bell,
                       title: 'Messages sent to you',
-                      body: 'Every alert is attempted on SMS, then WhatsApp, then email — and never duplicated on the same channel.',
+                      body: 'We send each alert by SMS first, then WhatsApp, then email — once per update.',
                     },
                   ].map((f) => (
                     <li key={f.title} className="flex items-start gap-3.5 py-4 first:pt-4 last:pb-1">
@@ -576,11 +596,13 @@ export default function Portal() {
                     action={
                       card?.card ? (
                         <Badge tone="success" dot>
-                          Active · v{card.card.version}
+                          Active
                         </Badge>
                       ) : card?.generation ? (
                         <Badge tone={statusTone(card.generation.status)} dot>
-                          {titleCase(card.generation.status)}
+                          {card.generation.status === 'queued' || card.generation.status === 'pending' || card.generation.status === 'processing' || card.generation.status === 'running'
+                            ? 'Being prepared'
+                            : titleCase(card.generation.status)}
                         </Badge>
                       ) : (
                         <Badge tone="neutral">Not generated</Badge>
@@ -614,7 +636,13 @@ export default function Portal() {
                             },
                             {
                               label: 'Admit card',
-                              value: card.card ? `Version ${card.card.version}` : card.generation ? titleCase(card.generation.status) : 'Pending',
+                              value: card.card
+                                ? 'Issued'
+                                : card.generation
+                                  ? ['queued', 'pending', 'processing', 'running'].includes(card.generation.status)
+                                    ? 'Being prepared'
+                                    : titleCase(card.generation.status)
+                                  : 'Pending',
                               ok: Boolean(card.card),
                               icon: <IdCard className="size-3.5" />,
                             },
@@ -643,8 +671,8 @@ export default function Portal() {
                                   <div className="mt-0.5 truncate text-[15px] font-semibold tracking-[-0.01em]">{card.applicant.name}</div>
                                 </div>
                                 <div className="shrink-0 text-right">
-                                  <div className="text-[10.5px] text-slate-400">Version</div>
-                                  <div className="font-mono text-lg font-semibold leading-6">v{card.card.version}</div>
+                                  <div className="text-[10.5px] text-slate-400">Update</div>
+                                  <div className="font-mono text-lg font-semibold leading-6">{card.card.version}</div>
                                 </div>
                               </div>
                               <div className="grid gap-x-6 gap-y-3.5 p-4 sm:grid-cols-2 sm:p-5">
@@ -663,7 +691,7 @@ export default function Portal() {
                               </div>
                               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-[#fafbfc] px-4 py-3 sm:px-5">
                                 <div className="max-w-md text-[11px] leading-5 text-muted-foreground">
-                                  Carry this admit card with a photo ID. The QR code on the PDF is checked at the centre; replaced versions stop working immediately.
+                                  Carry this admit card with a photo ID. The QR code on the PDF is checked at the centre; once a new card is issued, older copies stop working immediately.
                                 </div>
                                 <Button loading={downloading} onClick={() => void downloadPdf()}>
                                   <Download className="size-3.5" /> Download PDF
@@ -673,7 +701,7 @@ export default function Portal() {
                             {card.allocation && card.card.photoVersion !== card.applicant.photoVersion && (
                               <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs leading-5 text-amber-900">
                                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                                Your photo was updated after this card was issued. A fresh card is being generated automatically; the version above remains valid until the new one replaces it.
+                                Your photo was updated after this card was issued. A fresh card is being generated automatically; your current card stays valid until the new one replaces it.
                               </div>
                             )}
                           </>
@@ -685,16 +713,18 @@ export default function Portal() {
                                   {polling ? <RefreshCw className="size-4 animate-spin" /> : <Clock3 className="size-4" />}
                                 </div>
                                 <div className="mt-3 text-[14px] font-semibold text-slate-900">
-                                  Your admit card is {titleCase(card.generation.status)}
+                                  {['queued', 'pending', 'processing', 'running', 'failed'].includes(card.generation.status)
+                                    ? 'Your admit card is being prepared'
+                                    : `Your admit card is ${titleCase(card.generation.status)}`}
                                 </div>
                                 <div className="mx-auto mt-1.5 max-w-md text-xs leading-5 text-muted-foreground">
                                   {card.generation.kind === 'reissue' || card.generation.kind === 'urgent'
-                                    ? 'A reissued card is being prepared in the urgent lane. This page checks quietly for updates.'
-                                    : 'Cards are generated in bulk in the background. This page checks quietly for updates.'}
+                                    ? 'A replacement card is being prepared and will appear here automatically.'
+                                    : 'Cards are being generated in batches in the background. This page will update automatically.'}
                                   {polling && ' Checking now…'}
                                 </div>
                                 <div className="mt-3 text-[11px] text-muted-foreground">
-                                  Batch {card.generation.batchId.slice(0, 8)}… · {titleCase(card.generation.kind)} · batch {titleCase(card.generation.batchStatus)}
+                                  You can keep this page open — we will check for updates for you.
                                 </div>
                               </>
                             ) : (
@@ -708,7 +738,7 @@ export default function Portal() {
                                     ? 'Your fee is not confirmed yet. Once payment is confirmed and a seat is allocated, the board generates your admit card.'
                                     : !card.allocation
                                       ? 'Your fee is confirmed. Your admit card will be generated as soon as a centre and shift are allocated to you.'
-                                      : 'You are allocated. The board will generate your admit card in the next bulk run; check back shortly.'}
+                                      : 'Your seat is allocated. Your admit card will be generated in the next round of card generation; check back shortly.'}
                                 </div>
                               </>
                             )}
@@ -728,11 +758,11 @@ export default function Portal() {
                             <History className="size-4" />
                           </span>
                           <div className="min-w-0">
-                            <div className="text-[13px] font-semibold text-slate-900">Earlier card version replaced</div>
+                            <div className="text-[13px] font-semibold text-slate-900">Earlier card replaced</div>
                             <div className="mt-1 text-xs leading-5 text-slate-600">
-                              Version {card.lastInvalidated.version} was invalidated{' '}
+                              Card update {card.lastInvalidated.version} is no longer valid{' '}
                               {card.lastInvalidated.invalidatedAt ? `on ${fmtDateTime(card.lastInvalidated.invalidatedAt)}` : ''}
-                              {card.lastInvalidated.reason ? ` — ${titleCase(card.lastInvalidated.reason)}` : ''}. Only the active version is accepted at the exam centre.
+                              {' '}and only your latest card is accepted at the exam centre.
                             </div>
                           </div>
                         </div>
@@ -744,7 +774,7 @@ export default function Portal() {
                     <CardHeader title="Exam day checklist" />
                     <CardContent className="space-y-3">
                       {[
-                        { title: 'Download & print the latest card', body: 'Only the active version with the current photo is valid at the centre.' },
+                        { title: 'Download & print your latest card', body: 'Only your latest card with your current photo is valid at the centre.' },
                         { title: 'Bring a photo ID', body: 'The name and application number must match your admit card.' },
                         { title: 'Reach the centre early', body: 'Reporting closes before the shift begins; check your shift timing on the card.' },
                         { title: 'Accessible seating or scribe', body: 'If requested on your application, the centre makes the arrangement — carry supporting documents if advised.' },
@@ -806,7 +836,7 @@ export default function Portal() {
                               <div className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-sky-300">
                                 <Trophy className="size-3.5" /> Published result
                               </div>
-                              <div className="mt-3 text-xs text-slate-300">Revision {result.revisionNo}</div>
+                              <div className="mt-3 text-xs text-slate-300">Result update {result.revisionNo}</div>
                               <div className="mt-0.5 text-xl font-semibold tracking-[-0.02em]">{result.candidate?.name}</div>
                               <div className="mt-1 font-mono text-[11px] text-slate-400">{result.candidate?.applicationNo}</div>
                             </div>
@@ -819,20 +849,20 @@ export default function Portal() {
                           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-white/10 pt-3.5 text-[11px] text-slate-300">
                             <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" /> Published {fmtDateTime(result.publishedAt)}</span>
                             <span className="inline-flex items-center gap-1.5"><FileText className="size-3.5" /> Shift {result.result.shiftNo}</span>
-                            <span className="inline-flex items-center gap-1.5"><ShieldCheck className="size-3.5" /> Same snapshot for every candidate</span>
+                            <span className="inline-flex items-center gap-1.5"><ShieldCheck className="size-3.5" /> Same result for every candidate</span>
                           </div>
                         </div>
                         <CardContent className="pt-4">
                           <div className="grid gap-2.5 sm:grid-cols-3">
                             <div className="rounded-lg border border-border bg-[#fafbfc] p-3.5">
-                              <div className="text-[11px] text-muted-foreground">Normalised marks</div>
+                              <div className="text-[11px] text-muted-foreground">Marks used for merit</div>
                               <div className="mt-0.5 text-[22px] font-semibold leading-7 tracking-[-0.02em] text-slate-900 tabular">{Number(result.result.normalisedMarks).toFixed(2)}</div>
-                              <div className="mt-0.5 text-[10.5px] text-muted-foreground">Used for merit</div>
+                              <div className="mt-0.5 text-[10.5px] text-muted-foreground">Adjusted across shifts</div>
                             </div>
                             <div className="rounded-lg border border-border bg-[#fafbfc] p-3.5">
                               <div className="text-[11px] text-muted-foreground">Raw marks</div>
                               <div className="mt-0.5 text-[22px] font-semibold leading-7 tracking-[-0.02em] text-slate-900 tabular">{Number(result.result.rawMarks).toFixed(2)}</div>
-                              <div className="mt-0.5 text-[10.5px] text-muted-foreground">Before shift normalisation</div>
+                              <div className="mt-0.5 text-[10.5px] text-muted-foreground">Before shift adjustment</div>
                             </div>
                             <div className="rounded-lg border border-border bg-[#fafbfc] p-3.5">
                               <div className="text-[11px] text-muted-foreground">Wrong answers</div>
@@ -842,20 +872,20 @@ export default function Portal() {
                           </div>
 
                           <div className="mt-4 rounded-lg border border-border bg-[#fafbfc] p-4">
-                            <div className="text-xs font-medium text-slate-800">Why this revision exists</div>
+                            <div className="text-xs font-medium text-slate-800">Why this result update exists</div>
                             <div className="mt-1 text-xs leading-5 text-muted-foreground">{result.revisionReason ?? 'Initial result publication.'}</div>
                             {result.trace && (
                               <div className="mt-3 grid gap-3 border-t border-border pt-3 text-[11px] sm:grid-cols-3">
                                 <div>
                                   <div className="text-muted-foreground">Answer key</div>
                                   <div className="mt-0.5 font-medium text-slate-800">
-                                    {result.trace.keyVersion ? `Shift ${result.result.shiftNo} · version ${result.trace.keyVersion.version} (${titleCase(result.trace.keyVersion.status)})` : '—'}
+                                    {result.trace.keyVersion ? `Shift ${result.result.shiftNo} · update ${result.trace.keyVersion.version}` : '—'}
                                   </div>
                                 </div>
                                 <div>
-                                  <div className="text-muted-foreground">Normalisation</div>
+                                  <div className="text-muted-foreground">Shift adjustment</div>
                                   <div className="mt-0.5 font-medium text-slate-800">
-                                    {result.trace.normalisationVersion ? `Version ${result.trace.normalisationVersion.version}` : '—'}
+                                    {result.trace.normalisationVersion ? `Update ${result.trace.normalisationVersion.version}` : '—'}
                                   </div>
                                 </div>
                                 <div>
@@ -885,10 +915,10 @@ export default function Portal() {
                                     <div key={i} className="flex items-start justify-between gap-3 rounded-lg border border-border bg-[#fafbfc] p-3 text-xs">
                                       <div className="min-w-0">
                                         <div className="font-medium text-slate-800">
-                                          {c.keyVersion != null ? `Answer key version ${c.keyVersion}` : c.questionNo != null ? `Question ${c.questionNo}` : `Correction ${i + 1}`}
+                                          {c.keyVersion != null ? `Answer key update ${c.keyVersion}` : c.questionNo != null ? `Question ${c.questionNo}` : `Correction ${i + 1}`}
                                         </div>
                                         <div className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
-                                          {c.reason ? titleCase(String(c.reason)) : typeof c.delta === 'number' ? (c.delta >= 0 ? 'Marks increased' : 'Marks reduced') : 'Adjusted in this revision'}
+                                          {c.reason ? titleCase(String(c.reason)) : typeof c.delta === 'number' ? (c.delta >= 0 ? 'Marks increased' : 'Marks reduced') : 'Adjusted in this result update'}
                                         </div>
                                       </div>
                                       {delta !== undefined && (
@@ -903,7 +933,7 @@ export default function Portal() {
                               </div>
                             ) : (
                               <div className="rounded-lg border border-dashed border-border px-4 py-5 text-xs leading-5 text-muted-foreground">
-                                No mark change was applied to you in this revision. Any future correction that affects your marks will appear here with its reason.
+                                No mark change was applied to you in this result update. Any future correction that affects your marks will appear here with its reason.
                               </div>
                             )}
                           </CardContent>
@@ -911,16 +941,16 @@ export default function Portal() {
 
                         {/* revision history */}
                         <Card>
-                          <CardHeader title="Published revision history" description="Every published snapshot that includes your application number." />
+                          <CardHeader title="Result update history" description="Every published result that includes your application number." />
                           <CardContent className="pt-0">
                             {history && history.revisions.length > 0 ? (
                               <Table>
                                 <thead>
                                   <tr>
-                                    <Th>Revision</Th>
+                                    <Th>Update</Th>
                                     <Th align="right">Rank</Th>
                                     <Th align="right">Raw</Th>
-                                    <Th align="right">Normalised</Th>
+                                    <Th align="right">Merit marks</Th>
                                     <Th className="hidden sm:table-cell">Published</Th>
                                   </tr>
                                 </thead>
@@ -928,7 +958,7 @@ export default function Portal() {
                                   {[...history.revisions].reverse().map((r) => (
                                     <tr key={r.revisionNo} className={cn(r.revisionNo === result.revisionNo && 'bg-accent/30')}>
                                       <Td>
-                                        <span className="font-medium">v{r.revisionNo}</span>
+                                        <span className="font-medium">Update {r.revisionNo}</span>
                                         {r.revisionNo === result.revisionNo && <Badge tone="primary" className="ml-2">Current</Badge>}
                                       </Td>
                                       <Td align="right" className="tabular">#{fmtNumber(r.rank)}</Td>
@@ -940,7 +970,7 @@ export default function Portal() {
                                 </tbody>
                               </Table>
                             ) : (
-                              <div className="text-xs text-muted-foreground">No earlier revisions.</div>
+                              <div className="text-xs text-muted-foreground">No earlier result updates.</div>
                             )}
                           </CardContent>
                         </Card>
@@ -960,10 +990,10 @@ export default function Portal() {
                               <tr>
                                 <Th>When</Th>
                                 <Th>Shift</Th>
-                                <Th>Answer key</Th>
-                                <Th>Normalisation</Th>
+                                <Th>Key update</Th>
+                                <Th>Shift adjustment</Th>
                                 <Th align="right">Raw</Th>
-                                <Th align="right">Normalised</Th>
+                                <Th align="right">Merit marks</Th>
                                 <Th className="hidden md:table-cell">Reason</Th>
                               </tr>
                             </thead>
@@ -972,8 +1002,8 @@ export default function Portal() {
                                 <tr key={`${h.sheetId}-${i}`}>
                                   <Td className="text-[11px] text-muted-foreground whitespace-nowrap">{fmtDateTime(h.createdAt)}</Td>
                                   <Td>Shift {h.shiftNo}</Td>
-                                  <Td>{h.keyVersion != null ? `v${h.keyVersion}` : '—'}</Td>
-                                  <Td>{h.normalisationVersion != null ? `v${h.normalisationVersion}` : '—'}</Td>
+                                  <Td>{h.keyVersion != null ? `Update ${h.keyVersion}` : '—'}</Td>
+                                  <Td>{h.normalisationVersion != null ? `Update ${h.normalisationVersion}` : '—'}</Td>
                                   <Td align="right" className="tabular">{Number(h.rawMarks).toFixed(2)}</Td>
                                   <Td align="right" className="tabular font-medium">{h.normalisedMarks != null ? Number(h.normalisedMarks).toFixed(2) : '—'}</Td>
                                   <Td className="hidden md:table-cell text-[11px] text-muted-foreground">{h.reason ? titleCase(h.reason) : '—'}</Td>
@@ -996,7 +1026,7 @@ export default function Portal() {
                 <Card className="overflow-hidden">
                   <CardHeader
                     title="Messages sent to you"
-                    description="Newest first. One row per delivery attempt."
+                    description="Newest first. Each message shows whether it was delivered."
                     action={
                       <Button variant="outline" size="sm" onClick={() => void loadNotifications()} loading={notifLoading}>
                         <RefreshCw className="size-3.5" /> Refresh
@@ -1023,7 +1053,7 @@ export default function Portal() {
                       <EmptyState
                         icon={<Bell />}
                         title="No notifications yet"
-                        description="When an admit card is issued, reissued or results are published, attempts to reach you appear here."
+                        description="When an admit card is issued or results are published, messages sent to you appear here."
                       />
                     ) : (
                       <div className="divide-y divide-border border-t border-border">
@@ -1052,10 +1082,10 @@ export default function Portal() {
                                 {n.status === 'delivered'
                                   ? `Delivered ${fmtDateTime(n.deliveredAt ?? n.sentAt)}`
                                   : n.status === 'sent'
-                                    ? `Sent ${fmtDateTime(n.sentAt)} · awaiting delivery receipt`
+                                    ? `Sent ${fmtDateTime(n.sentAt)} · delivery confirmation pending`
                                     : n.status === 'failed'
-                                      ? `Attempt failed${n.sentAt ? ` ${fmtDateTime(n.sentAt)}` : ''} — the next channel is tried automatically`
-                                      : `Queued ${fmtDateTime(n.createdAt)}`}
+                                      ? `Could not be delivered${n.sentAt ? ` (${fmtDateTime(n.sentAt)})` : ''} — we will try your next contact method automatically`
+                                      : `Scheduled ${fmtDateTime(n.createdAt)}`}
                               </div>
                             </div>
                             <Badge tone={statusTone(n.status)} dot>
@@ -1073,7 +1103,7 @@ export default function Portal() {
                     <CardHeader title="Not receiving messages?" />
                     <CardContent className="space-y-3">
                       <p className="text-xs leading-5 text-muted-foreground">
-                        Alerts are attempted on SMS first, then WhatsApp, then email. If none of them reach you, check that the mobile number and email on your application are correct.
+                        We send alerts by SMS first, then WhatsApp, then email. If none of them reach you, check that the mobile number and email on your application are correct.
                       </p>
                       <div className="flex items-start gap-2.5 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3 text-[11.5px] leading-5 text-muted-foreground">
                         <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
@@ -1094,7 +1124,7 @@ export default function Portal() {
           <div className="flex items-center gap-4">
             <Link to="/" className="hover:text-foreground transition-colors">Home</Link>
             <Link to="/login" className="hover:text-foreground transition-colors">Staff sign in</Link>
-            <span className="inline-flex items-center gap-1.5"><ShieldCheck className="size-3.5" /> Demo data · simulated vendors</span>
+            <span className="inline-flex items-center gap-1.5"><ShieldCheck className="size-3.5" /> Demonstration data only</span>
           </div>
         </div>
       </footer>

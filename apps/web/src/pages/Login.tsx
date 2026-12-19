@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -17,9 +17,9 @@ import { cn } from '../lib/format';
 import { BrandMark, Button, Field, Input, Tabs } from '../components/ui';
 
 const DEMO_ACCOUNTS: Array<{ username: string; password: string; role: Role; name: string; blurb: string }> = [
-  { username: 'admin', password: 'pariksha-admin', role: 'admin', name: 'Ananya Mehta', blurb: 'Full workspace and demo controls' },
-  { username: 'controller', password: 'pariksha-controller', role: 'controller', name: 'Dr. Meera Iyer', blurb: 'Operations, allocation, payments & results' },
-  { username: 'finance', password: 'pariksha-finance', role: 'finance', name: 'Rohan Kulkarni', blurb: 'Fees, checkouts, refunds and payment stats' },
+  { username: 'admin', password: 'pariksha-admin', role: 'admin', name: 'Ananya Mehta', blurb: 'Everything, including demo controls' },
+  { username: 'controller', password: 'pariksha-controller', role: 'controller', name: 'Dr. Meera Iyer', blurb: 'Operations, seat allocation, payments and results' },
+  { username: 'finance', password: 'pariksha-finance', role: 'finance', name: 'Rohan Kulkarni', blurb: 'Fees, payments, refunds and collection totals' },
   { username: 'examiner', password: 'pariksha-examiner', role: 'examiner', name: 'Subject Expert Panel', blurb: 'Answer keys, manual review & objections' },
 ];
 
@@ -37,12 +37,12 @@ const HIGHLIGHTS = [
   {
     icon: Gauge,
     title: 'Operational visibility',
-    body: 'Live counts across allocation, deliveries, scoring and result releases.',
+    body: 'Live counts across allocation, department updates, scoring and result releases.',
   },
 ];
 
 export default function Login() {
-  const { login, loginCandidate, user } = useAuth();
+  const { login, loginCandidate, user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation() as { state?: { from?: string } };
   const [tab, setTab] = useState<'staff' | 'candidate'>('staff');
@@ -53,12 +53,6 @@ export default function Login() {
   const [dob, setDob] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!user) return;
-    if (isStaff(user)) navigate(location.state?.from ?? '/app/operations', { replace: true });
-    else if (user.role === 'candidate') navigate('/portal', { replace: true });
-  }, [user, navigate, location.state]);
 
   async function submitStaff(e: FormEvent) {
     e.preventDefault();
@@ -159,6 +153,18 @@ export default function Login() {
               <h2 className="mt-2.5 text-[26px] font-semibold leading-8 tracking-[-0.03em] text-slate-900">Sign in</h2>
               <p className="mt-1 text-[13px] leading-5 text-muted-foreground">Use a staff account or open your candidate portal.</p>
 
+              {user && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5 text-xs">
+                  <span className="text-muted-foreground">
+                    Signed in as <span className="font-medium text-slate-800">{user.name}</span>
+                    <span className="text-muted-foreground"> ({isStaff(user) ? 'staff' : 'candidate'})</span>
+                  </span>
+                  <Button type="button" variant="outline" size="sm" onClick={logout}>
+                    Sign out &amp; switch account
+                  </Button>
+                </div>
+              )}
+
               <Tabs
                 className="mt-5"
                 value={tab}
@@ -216,7 +222,7 @@ export default function Login() {
                   )}
 
                   <Button type="submit" size="lg" className="mt-1 w-full" loading={busy} disabled={!username || !password}>
-                    Sign in to workspace <ArrowRight className="size-3.5" />
+                    Sign in <ArrowRight className="size-3.5" />
                   </Button>
                 </form>
               ) : (

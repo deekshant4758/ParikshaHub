@@ -137,13 +137,13 @@ export default function Departments() {
       toast[down ? 'info' : 'success'](
         down ? `${code} marked unreachable` : `${code} restored`,
         down
-          ? 'New and retrying deliveries will fail and back off until the department is restored.'
-          : 'Pending deliveries will succeed on their next attempt.',
+          ? 'New and retrying updates will fail and retry later until this department is switched back on.'
+          : 'Waiting updates will be sent on their next try.',
       );
       setSim((prev) => ({ ...prev, [`dept.down.${code}`]: down }));
       await load(true);
     } catch (e) {
-      toast.error('Could not change outage simulation', e instanceof Error ? e.message : String(e));
+      toast.error('Could not change connection test', e instanceof Error ? e.message : String(e));
     } finally {
       setToggling(null);
     }
@@ -184,11 +184,11 @@ export default function Departments() {
       <PageHeader
         eyebrow={
           <>
-            <Landmark className="size-3.5" /> Department handoff
+            <Landmark className="size-3.5" /> Department updates
           </>
         }
-        title="Departments & deliveries"
-        description="Published merit lists are handed to recruiting departments. Deliveries retry until each department acknowledges."
+        title="Departments"
+        description="Published merit lists are sent to recruiting departments. Updates are retried until each department confirms receipt."
         actions={
           <Button variant="outline" onClick={() => void load(true)} disabled={refreshing}>
             <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} /> Refresh
@@ -198,7 +198,7 @@ export default function Departments() {
 
       {!canOps && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-[#fafbfc] px-4 py-2.5 text-xs text-muted-foreground">
-          <ShieldCheck className="size-3.5 shrink-0" /> You have read-only access to department deliveries.
+          <ShieldCheck className="size-3.5 shrink-0" /> You have read-only access to department updates.
         </div>
       )}
 
@@ -207,30 +207,30 @@ export default function Departments() {
           label="Departments"
           value={loading && departments.length === 0 ? '—' : fmtNumber(departments.length)}
           icon={<Building2 />}
-          hint="Recruiting departments onboarded"
+          hint="Recruiting departments connected"
         />
         <StatCard
-          label="Deliveries"
+          label="Updates sent"
           value={loading && !stats ? '—' : fmtNumber(total)}
           icon={<Send />}
           tone="primary"
-          hint={`${fmtNumber(stats?.counts.delivered ?? 0)} acknowledged · ${fmtNumber(stats?.counts.pending ?? 0)} pending`}
+          hint={`${fmtNumber(stats?.counts.delivered ?? 0)} confirmed · ${fmtNumber(stats?.counts.pending ?? 0)} waiting`}
         />
         <StatCard
-          label="Acknowledged"
+          label="Receipts confirmed"
           value={loading && !stats ? '—' : fmtNumber(stats?.counts.delivered ?? 0)}
           icon={<CheckCircle2 />}
           tone="success"
-          hint={total ? `${pct(stats?.counts.delivered ?? 0, total)} of all deliveries` : 'No deliveries yet'}
+          hint={total ? `${pct(stats?.counts.delivered ?? 0, total)} of all updates` : 'No updates yet'}
         />
         <StatCard
-          label="Pending / retrying"
+          label="Awaiting confirmation"
           value={loading && !stats ? '—' : fmtNumber(stats?.counts.pending ?? 0)}
           icon={<Clock3 />}
           tone={(stats?.counts.pending ?? 0) > 0 ? 'warning' : 'default'}
           hint={
             (stats?.counts.pending ?? 0) > 0
-              ? 'Retrying until the department acknowledges'
+              ? 'Will retry until the department confirms'
               : 'Every department is up to date'
           }
         />
@@ -265,12 +265,12 @@ export default function Departments() {
                             <div className="min-w-0">
                               <div className="text-[13.5px] font-semibold leading-5 tracking-[-0.01em] text-slate-900">{dept.name}</div>
                               <div className="mt-0.5 text-[11.5px] text-muted-foreground">
-                                {fmtNumber(dept.postNames?.length ?? 0)} post{(dept.postNames?.length ?? 0) === 1 ? '' : 's'} routed here
+                                {fmtNumber(dept.postNames?.length ?? 0)} post{(dept.postNames?.length ?? 0) === 1 ? '' : 's'} sent here
                               </div>
                             </div>
                           </div>
                           <Badge tone={down ? 'warning' : 'success'} dot className="shrink-0">
-                            {down ? 'Unreachable' : 'Reachable'}
+                            {down ? 'Not responding' : 'Connected'}
                           </Badge>
                         </div>
 
@@ -284,23 +284,23 @@ export default function Departments() {
                             </span>
                           ))}
                           {(dept.postNames?.length ?? 0) === 0 && (
-                            <span className="text-[11.5px] text-muted-foreground">No posts mapped yet.</span>
+                            <span className="text-[11.5px] text-muted-foreground">No posts assigned yet.</span>
                           )}
                         </div>
 
                         <div className="mt-4 grid grid-cols-3 gap-2.5">
                           <div className="rounded-lg border border-border bg-[#fafbfc] px-3 py-2.5">
-                            <div className="text-[10.5px] text-muted-foreground">Acknowledged</div>
+                            <div className="text-[10.5px] text-muted-foreground">Confirmed</div>
                             <div className="mt-0.5 text-[19px] font-semibold leading-6 tracking-[-0.02em] text-emerald-700 tabular">{fmtNumber(d.delivered)}</div>
                           </div>
                           <div className="rounded-lg border border-border bg-[#fafbfc] px-3 py-2.5">
-                            <div className="text-[10.5px] text-muted-foreground">Pending</div>
+                            <div className="text-[10.5px] text-muted-foreground">Waiting</div>
                             <div className={cn('mt-0.5 text-[19px] font-semibold leading-6 tracking-[-0.02em] tabular', d.pending > 0 ? 'text-amber-700' : 'text-slate-900')}>
                               {fmtNumber(d.pending)}
                             </div>
                           </div>
                           <div className="rounded-lg border border-border bg-[#fafbfc] px-3 py-2.5">
-                            <div className="text-[10.5px] text-muted-foreground">Candidates routed</div>
+                            <div className="text-[10.5px] text-muted-foreground">Candidates listed</div>
                             <div className="mt-0.5 text-[19px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">
                               {d.routed > 0 ? fmtNumber(d.routed) : '—'}
                             </div>
@@ -311,17 +311,17 @@ export default function Departments() {
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 text-xs font-medium text-slate-800">
                               {down ? <Unplug className="size-3.5 text-amber-700" /> : <PlugZap className="size-3.5 text-emerald-600" />}
-                              Simulate outage
+                              Test connection failure
                             </div>
                             <div className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
-                              {down ? 'Deliveries are failing and backing off until restored.' : 'Fail deliveries to see retries and recovery.'}
+                              {down ? 'Updates are failing and will retry once this is switched off.' : 'Switch on to see how retries work when a department is unavailable.'}
                             </div>
                           </div>
                           <button
                             type="button"
                             role="switch"
                             aria-checked={down}
-                            aria-label={`Simulate outage for ${dept.code}`}
+                            aria-label={`Test connection failure for ${dept.code}`}
                             disabled={!canOps || toggling === dept.code}
                             onClick={() => void toggleOutage(dept.code, !down)}
                             className={cn(
@@ -348,8 +348,8 @@ export default function Departments() {
           <Card className="mt-4 overflow-hidden">
             <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center xl:justify-between">
               <div>
-                <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Delivery log</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">Every result handoff to a recruiting department, newest first.</div>
+                <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Update history</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">Every merit list sent to a recruiting department, newest first.</div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Tabs
@@ -357,8 +357,8 @@ export default function Departments() {
                   onChange={setStatusFilter}
                   tabs={[
                     { value: 'all', label: 'All', count: deliveries.length },
-                    { value: 'pending', label: 'Pending', count: stats?.counts.pending ?? 0 },
-                    { value: 'delivered', label: 'Delivered', count: stats?.counts.delivered ?? 0 },
+                    { value: 'pending', label: 'Waiting', count: stats?.counts.pending ?? 0 },
+                    { value: 'delivered', label: 'Confirmed', count: stats?.counts.delivered ?? 0 },
                   ]}
                 />
                 <Select
@@ -379,9 +379,9 @@ export default function Departments() {
                   <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Event or note…"
+                    placeholder="Update or note…"
                     className="w-48 pl-9 pr-8"
-                    aria-label="Search deliveries"
+                    aria-label="Search updates"
                   />
                   {search && (
                     <button
@@ -411,10 +411,10 @@ export default function Departments() {
             ) : visible.length === 0 ? (
               <EmptyState
                 icon={<Landmark />}
-                title={deliveries.length === 0 ? 'No department deliveries yet' : 'No deliveries match these filters'}
+                title={deliveries.length === 0 ? 'No updates sent yet' : 'No updates match these filters'}
                 description={
                   deliveries.length === 0
-                    ? 'When a result revision is published, each recruiting department receives the merit list for its posts.'
+                    ? 'When results are published, each recruiting department receives the merit list for its posts.'
                     : 'Try another status, department or clear the search.'
                 }
                 action={
@@ -438,13 +438,13 @@ export default function Departments() {
                 <thead>
                   <tr>
                     <Th>Department</Th>
-                    <Th>Event</Th>
+                    <Th>Update</Th>
                     <Th>Status</Th>
-                    <Th align="right">Attempts</Th>
-                    <Th>Next attempt</Th>
-                    <Th>Delivered</Th>
-                    <Th>Last note</Th>
-                    <Th align="right">Payload</Th>
+                    <Th align="right">Tries</Th>
+                    <Th>Next try</Th>
+                    <Th>Confirmed</Th>
+                    <Th>Note</Th>
+                    <Th align="right">Details</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -461,11 +461,11 @@ export default function Departments() {
                       </Td>
                       <Td>
                         <Badge tone={d.status === 'delivered' ? 'success' : statusTone(d.status)} dot>
-                          {titleCase(d.status)}
+                          {d.status === 'pending' ? 'Waiting' : d.status === 'delivered' ? 'Confirmed' : titleCase(d.status)}
                         </Badge>
                         {d.status === 'pending' && isDown(d.code) && (
                           <div className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-amber-700">
-                            <AlertTriangle className="size-3" /> outage simulated
+                            <AlertTriangle className="size-3" /> test failure on
                           </div>
                         )}
                       </Td>
@@ -503,11 +503,11 @@ export default function Departments() {
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-[#fafbfc] px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
               <span>
-                Showing {fmtNumber(visible.length)} of {fmtNumber(deliveries.length)} deliver{deliveries.length === 1 ? 'y' : 'ies'}
-                {(stats?.counts.pending ?? 0) > 0 ? ' · refreshing while pending' : ''}
+                Showing {fmtNumber(visible.length)} of {fmtNumber(deliveries.length)} update{deliveries.length === 1 ? '' : 's'}
+                {(stats?.counts.pending ?? 0) > 0 ? ' · refreshing while updates are waiting' : ''}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-primary" /> Signed per department · retried until acknowledged
+                <ShieldCheck className="size-3.5 text-primary" /> Sent securely to each department · retried until confirmed
               </span>
             </div>
           </Card>
@@ -517,8 +517,8 @@ export default function Departments() {
       <Modal
         open={viewPayload !== null}
         onClose={() => setViewPayload(null)}
-        title={viewPayload ? `${viewPayload.code} · ${viewPayload ? eventLabel(viewPayload.eventType) : ''}` : 'Delivery payload'}
-        description={viewPayload ? `${viewPayload.eventKey} · ${titleCase(viewPayload.status)} · attempt(s) ${viewPayload.attempts}` : undefined}
+        title={viewPayload ? `${viewPayload.code} · ${viewPayload ? eventLabel(viewPayload.eventType) : ''}` : 'Update details'}
+        description={viewPayload ? `Tried ${viewPayload.attempts} time${viewPayload.attempts === 1 ? '' : 's'}` : undefined}
         size="lg"
         footer={
           <>
@@ -537,21 +537,21 @@ export default function Departments() {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={viewPayload.status === 'delivered' ? 'success' : 'warning'} dot>
-                {titleCase(viewPayload.status)}
+                {viewPayload.status === 'pending' ? 'Waiting' : viewPayload.status === 'delivered' ? 'Confirmed' : titleCase(viewPayload.status)}
               </Badge>
-              <Badge tone="neutral">Delivery {viewPayload.id.slice(0, 8)}…</Badge>
+              <Badge tone="neutral">Update {viewPayload.id.slice(0, 8)}…</Badge>
               {viewPayload.nextAttemptAt && viewPayload.status === 'pending' && (
                 <Badge tone="warning">
                   <Clock3 className="size-3" /> next {fmtDateTime(viewPayload.nextAttemptAt)}
                 </Badge>
               )}
-              <CopyButton text={JSON.stringify(viewPayload.payload, null, 2)} label="Copy JSON" />
+              <CopyButton text={JSON.stringify(viewPayload.payload, null, 2)} label="Copy details" />
             </div>
             <pre className="scrollbar-thin max-h-[55vh] overflow-auto rounded-lg border border-border bg-[#fafbfc] p-4 font-mono text-[11px] leading-relaxed text-slate-700">
               {JSON.stringify(viewPayload.payload, null, 2)}
             </pre>
             <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5 text-[11px] leading-5 text-muted-foreground">
-              Delivered with header <span className="font-mono text-slate-600">x-parikshahub-signature: sha256=&lt;hmac&gt;</span>, computed over the exact JSON body with the department’s shared secret.
+              Each update is signed so the receiving department can confirm it came from ParikshaHub.
             </div>
           </div>
         )}

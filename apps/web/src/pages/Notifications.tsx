@@ -68,9 +68,9 @@ interface Coverage {
 }
 
 const CHANNELS = [
-  { key: 'sms', label: 'SMS', icon: Smartphone, body: 'First attempt for every alert.' },
-  { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, body: 'Used when SMS fails or is not confirmed.' },
-  { key: 'email', label: 'Email', icon: Mail, body: 'Final fallback so no candidate is missed.' },
+  { key: 'sms', label: 'SMS', icon: Smartphone, body: 'Tried first for every alert.' },
+  { key: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, body: 'Tried when SMS is not delivered.' },
+  { key: 'email', label: 'Email', icon: Mail, body: 'Last resort so no candidate is missed.' },
 ];
 
 function ChannelIcon({ channel, className }: { channel: string; className?: string }) {
@@ -185,7 +185,7 @@ export default function Notifications() {
           </>
         }
         title="Notifications"
-        description="Admit card and result alerts reach candidates by SMS, then WhatsApp, then email — once per channel."
+        description="Admit card and result alerts go out by SMS, then WhatsApp, then email — without repeating the same update."
         actions={
           <Button variant="outline" onClick={() => void load(true)} disabled={refreshing}>
             <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} /> Refresh
@@ -195,32 +195,32 @@ export default function Notifications() {
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total attempts"
+          label="Messages sent"
           value={loading && !stats ? '—' : fmtNumber(total)}
           icon={<Send />}
           tone="primary"
-          hint="One row per channel attempt"
+          hint="Includes every send attempt"
         />
         <StatCard
           label="Delivered"
           value={loading && !stats ? '—' : fmtNumber(stats?.delivered ?? 0)}
           icon={<CheckCircle2 />}
           tone="success"
-          hint={total ? `${pct(stats?.delivered ?? 0, total)} of all attempts confirmed` : 'No attempts yet'}
+          hint={total ? `${pct(stats?.delivered ?? 0, total)} of all messages confirmed` : 'No messages yet'}
         />
         <StatCard
-          label="Awaiting receipt"
+          label="Awaiting confirmation"
           value={loading && !stats ? '—' : fmtNumber(stats?.sent ?? 0)}
           icon={<Clock3 />}
           tone={(stats?.sent ?? 0) > 0 ? 'warning' : 'default'}
-          hint="Provider accepted; delivery receipt pending"
+          hint="Sent; delivery not confirmed yet"
         />
         <StatCard
-          label="Failed calls"
+          label="Not delivered"
           value={loading && !stats ? '—' : fmtNumber(stats?.failed ?? 0)}
           icon={<AlertTriangle />}
           tone={(stats?.failed ?? 0) > 0 ? 'danger' : 'default'}
-          hint={(stats?.failed ?? 0) > 0 ? 'Fallback channel is attempted next' : 'No failed attempts'}
+          hint={(stats?.failed ?? 0) > 0 ? 'The next contact method is tried automatically' : 'No failed messages'}
         />
       </div>
 
@@ -246,7 +246,7 @@ export default function Notifications() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900">
                             {c.label}
-                            <span className="font-mono text-[10px] font-normal text-muted-foreground">step {i + 1}</span>
+                            <span className="text-[10px] font-normal text-muted-foreground">Try {i + 1}</span>
                           </div>
                           <div className="truncate text-[11px] text-muted-foreground">{c.body}</div>
                         </div>
@@ -255,7 +255,7 @@ export default function Notifications() {
                         <Skeleton className="h-6 w-16 rounded-full" />
                       ) : (
                         <Badge tone={data.delivered > 0 ? 'success' : data.total > 0 ? 'warning' : 'neutral'} className="shrink-0">
-                          {fmtNumber(data.total)} attempt{data.total === 1 ? '' : 's'}
+                          {fmtNumber(data.total)} message{data.total === 1 ? '' : 's'}
                         </Badge>
                       )}
                     </div>
@@ -285,11 +285,11 @@ export default function Notifications() {
             <CardHeader
               icon={<Users className="size-4" />}
               title="Delivery coverage"
-              description="Check that every candidate for an event has at least one delivered message and no channel repeated."
+              description="Check that every candidate for an update received at least one message and was not messaged twice on the same service."
             />
             <CardContent>
               <form onSubmit={submitCoverage} className="flex flex-wrap items-end gap-2.5">
-                <Field label="Event key" hint="e.g. result:1" className="min-w-[12rem] flex-1 sm:max-w-xs">
+                <Field label="Update code" hint="for example result:1" className="min-w-[12rem] flex-1 sm:max-w-xs">
                   <Input value={eventKey} onChange={(e) => setEventKey(e.target.value)} placeholder="result:1" className="font-mono" />
                 </Field>
                 <Button type="submit" loading={checking} disabled={!eventKey.trim()}>
@@ -329,11 +329,11 @@ export default function Notifications() {
                 <div className="mt-4 animate-fade-up">
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     {[
-                      { label: 'Message rows', value: fmtNumber(coverage.totalRows), tone: 'text-slate-900' },
+                      { label: 'Messages', value: fmtNumber(coverage.totalRows), tone: 'text-slate-900' },
                       { label: 'Candidates', value: fmtNumber(coverage.applicantsWithNotification), tone: 'text-slate-900' },
                       { label: 'Reached', value: fmtNumber(coverage.reached), tone: 'text-emerald-700' },
                       {
-                        label: 'Duplicate channels',
+                        label: 'Duplicate messages',
                         value: fmtNumber(coverage.duplicateChannels),
                         tone: coverage.duplicateChannels === 0 ? 'text-emerald-700' : 'text-destructive',
                       },
@@ -359,8 +359,8 @@ export default function Notifications() {
                     )}
                     <span>
                       {coverage.duplicateChannels === 0
-                        ? `No candidate received the same event twice on one channel. ${fmtNumber(coverage.reached)} of ${fmtNumber(coverage.applicantsWithNotification)} candidate(s) with attempts have a delivered message.`
-                        : `${coverage.duplicateChannels} candidate(s) have a duplicate channel row for this event. Review the attempts below.`}
+                        ? `No candidate was messaged twice about this update on the same service. ${fmtNumber(coverage.reached)} of ${fmtNumber(coverage.applicantsWithNotification)} candidate(s) messaged have a delivered message.`
+                        : `${coverage.duplicateChannels} candidate(s) were messaged twice about this update on the same service. Review the messages below.`}
                     </span>
                   </div>
                 </div>
@@ -372,8 +372,8 @@ export default function Notifications() {
           <Card className="mt-4 overflow-hidden">
             <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center xl:justify-between">
               <div>
-                <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Recent notification attempts</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">Newest first. One row per provider attempt for a candidate and event.</div>
+                <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Recent messages</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">Newest first. One row per message sent to a candidate.</div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Tabs
@@ -384,16 +384,16 @@ export default function Notifications() {
                     { value: 'delivered', label: 'Delivered', count: statusCounts.delivered },
                     { value: 'sent', label: 'Sent', count: statusCounts.sent },
                     { value: 'failed', label: 'Failed', count: statusCounts.failed },
-                    { value: 'queued', label: 'Queued', count: statusCounts.queued },
+                    { value: 'queued', label: 'Waiting', count: statusCounts.queued },
                   ]}
                 />
                 <Select
                   value={channelFilter}
                   onChange={(e) => setChannelFilter(e.target.value)}
                   className="min-w-[8.75rem]"
-                  aria-label="Filter by channel"
+                  aria-label="Filter by contact method"
                 >
-                  <option value="all">All channels</option>
+                  <option value="all">All methods</option>
                   <option value="sms">SMS</option>
                   <option value="whatsapp">WhatsApp</option>
                   <option value="email">Email</option>
@@ -403,7 +403,7 @@ export default function Notifications() {
                   <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Candidate, event key…"
+                    placeholder="Candidate, update…"
                     className="w-52 pl-9 pr-8"
                     aria-label="Search notifications"
                   />
@@ -435,11 +435,11 @@ export default function Notifications() {
             ) : visible.length === 0 ? (
               <EmptyState
                 icon={<Bell />}
-                title={rows.length === 0 ? 'No notifications sent yet' : 'No attempts match these filters'}
+                title={rows.length === 0 ? 'No messages sent yet' : 'No messages match these filters'}
                 description={
                   rows.length === 0
-                    ? 'Generate admit cards or publish a result and every delivery attempt appears here.'
-                    : 'Try another status, channel or clear the search.'
+                    ? 'Create admit cards or publish a result and every message sent appears here.'
+                    : 'Try another status or method, or clear the search.'
                 }
                 action={
                   hasFilters ? (
@@ -463,10 +463,10 @@ export default function Notifications() {
                   <tr>
                     <Th>Candidate</Th>
                     <Th>Event</Th>
-                    <Th>Channel</Th>
+                    <Th>Method</Th>
                     <Th>Status</Th>
                     <Th className="hidden md:table-cell">Timeline</Th>
-                    <Th className="hidden xl:table-cell">Provider note</Th>
+                    <Th className="hidden xl:table-cell">Problem</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -490,12 +490,12 @@ export default function Notifications() {
                       </Td>
                       <Td>
                         <Badge tone={statusTone(r.status)} dot>
-                          {titleCase(r.status)}
+                          {r.status === 'queued' ? 'Waiting' : r.status === 'failed' ? 'Not delivered' : titleCase(r.status)}
                         </Badge>
                       </Td>
                       <Td className="hidden md:table-cell">
                         <div className="space-y-0.5 text-[11px] text-muted-foreground">
-                          <div title={fmtDateTime(r.created_at)}>Queued {timeAgo(r.created_at)}</div>
+                          <div title={fmtDateTime(r.created_at)}>Created {timeAgo(r.created_at)}</div>
                           {r.sent_at && <div>Sent {fmtDateTime(r.sent_at)}</div>}
                           {r.delivered_at && <div className="text-emerald-700">Delivered {fmtDateTime(r.delivered_at)}</div>}
                         </div>
@@ -516,10 +516,10 @@ export default function Notifications() {
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-[#fafbfc] px-4 py-2.5 text-[11px] text-muted-foreground">
               <span>
-                Showing {fmtNumber(visible.length)} of {fmtNumber(rows.length)} loaded attempt(s) · newest 200
+                Showing {fmtNumber(visible.length)} of {fmtNumber(rows.length)} loaded message(s) · newest 200
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-primary" /> Once per candidate · channel · event
+                <ShieldCheck className="size-3.5 text-primary" /> Only once per candidate and update
               </span>
             </div>
           </Card>

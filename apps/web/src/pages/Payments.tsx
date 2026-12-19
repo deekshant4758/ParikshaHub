@@ -118,10 +118,10 @@ export default function Payments() {
     const missingRef = rows.filter((r) => r.status === 'paid' && !r.gateway_payment_id).length;
     const other = rows.filter((r) => !['paid', 'waived', 'created'].includes(r.status)).length;
     return [
-      { label: 'Awaiting gateway callback', count: pendingCallback },
+      { label: 'Payment started, not confirmed', count: pendingCallback },
       { label: 'Refund pending or in progress', count: refundPending },
-      { label: 'Missing gateway reference', count: missingRef },
-      { label: 'Other unmatched status', count: other },
+      { label: 'Missing payment reference', count: missingRef },
+      { label: 'Other payment status', count: other },
     ];
   }, [rows]);
 
@@ -190,9 +190,9 @@ export default function Payments() {
       if (res.requiresPayment === false) {
         toast.info('No payment required', res.message ?? 'This payment is already confirmed.');
       } else if (res.result?.status === 'paid' || res.result?.duplicate) {
-        toast.success('Fee confirmed', `${row.name} · ${inr(row.amount_paise)} collected via simulated gateway`);
+        toast.success('Fee confirmed', `${row.name} · ${inr(row.amount_paise)} confirmed`);
       } else {
-        toast.info('Gateway responded', res.message ?? `Status: ${res.result?.status ?? 'unknown'}`);
+        toast.info('Payment updated', res.message ?? `Status: ${res.result?.status ?? 'unknown'}`);
       }
       await load();
     } catch (e) {
@@ -216,7 +216,7 @@ export default function Payments() {
           gatewayPaymentId: res.gatewayPaymentId ?? '—',
           callbackUrl: res.callbackUrl ?? '/api/payments/gateway/callback',
         });
-        toast.info('Checkout opened', `Gateway reference ${res.gatewayPaymentId}`);
+        toast.info('Payment started', `Reference ${res.gatewayPaymentId}`);
       }
       await load();
     } catch (e) {
@@ -232,22 +232,22 @@ export default function Payments() {
         <PageHeader
           eyebrow={
             <>
-              <IndianRupee className="size-3.5" /> Fee ledger
+              <IndianRupee className="size-3.5" /> Payments
             </>
           }
           title="Payments"
-          description="Fee collection, waivers and gateway reconciliation."
+          description="Fee collection, waivers and payment status."
         />
         <Card className="mt-6">
           <EmptyState
             className="py-14"
             icon={<LockKeyhole />}
-            title="Payments are restricted to finance roles"
-            description="Your account does not have permission to view the fee ledger. Sign in as admin, controller or finance to collect fees and inspect gateway references."
+            title="Payments are available to finance staff"
+            description="Your account cannot view payments. Sign in as an administrator, exam controller or finance user to confirm fees and check payment status."
             action={
               <Link to="/app/operations">
                 <Button variant="outline" size="sm">
-                  Back to operations overview
+                  Back to overview
                 </Button>
               </Link>
             }
@@ -282,11 +282,11 @@ export default function Payments() {
       <PageHeader
         eyebrow={
           <>
-            <IndianRupee className="size-3.5" /> Fee ledger
+            <IndianRupee className="size-3.5" /> Payments
           </>
         }
         title="Payments"
-        description="Fee collection, waivers and gateway reconciliation for the active cycle."
+        description="Fee collection, waivers and payment status for the current cycle."
         actions={
           <Button variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} /> Refresh
@@ -302,7 +302,7 @@ export default function Payments() {
           tone="primary"
           hint={
             <>
-              <span className="font-medium text-slate-700">{fmtNumber(totals.paid)}</span> online payments via gateway
+              <span className="font-medium text-slate-700">{fmtNumber(totals.paid)}</span> payments confirmed
             </>
           }
         />
@@ -318,18 +318,18 @@ export default function Payments() {
           }
         />
         <StatCard
-          label="Awaiting callback"
+          label="Awaiting payment"
           value={fmtNumber(totals.created)}
           icon={<RefreshCw />}
           tone={totals.created > 0 ? 'warning' : 'default'}
-          hint={totals.created > 0 ? 'Checkout open, payment not yet confirmed' : 'No open checkouts'}
+          hint={totals.created > 0 ? 'Payment started, not yet confirmed' : 'No payments waiting'}
         />
         <StatCard
           label="Needs review"
           value={fmtNumber(exceptionTotal)}
           icon={<TriangleAlert />}
           tone={exceptionTotal > 0 ? 'danger' : 'default'}
-          hint={exceptionTotal > 0 ? 'Unmatched or refund items in the ledger' : 'Every confirmed fee is matched'}
+          hint={exceptionTotal > 0 ? 'Payments to check or refund' : 'Every confirmed fee is accounted for'}
         />
       </div>
 
@@ -339,8 +339,8 @@ export default function Payments() {
           <div className="flex items-start gap-2.5">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" />
             <div className="text-xs leading-5 text-slate-700">
-              <span className="font-semibold text-slate-900">{exceptionTotal} payment{exceptionTotal === 1 ? '' : 's'} need review.</span>{' '}
-              Confirmed candidates can still be allocated; finance should resolve the open items from the ledger.
+              <span className="font-semibold text-slate-900">{exceptionTotal} payment{exceptionTotal === 1 ? '' : 's'} need attention.</span>{' '}
+              Candidates with a confirmed fee can still be allocated; finance should clear these items from the list below.
             </div>
           </div>
           <span className="text-[11px] text-muted-foreground">Last updated {latestUpdate ? fmtDateTime(latestUpdate) : '—'}</span>
@@ -350,7 +350,7 @@ export default function Payments() {
           <div className="flex items-center gap-2.5 text-xs text-slate-700">
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
             <span>
-              <span className="font-semibold text-slate-900">Review queue is clear.</span> {fmtNumber(confirmed)} confirmed fees reconcile with 0 open exceptions.
+              <span className="font-semibold text-slate-900">Everything is reconciled.</span> {fmtNumber(confirmed)} confirmed fees with no open items.
             </span>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -363,19 +363,18 @@ export default function Payments() {
         <div className="mt-3 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-primary/20 bg-accent/50 px-4 py-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs font-semibold text-accent-foreground">
-              <CreditCard className="size-3.5" /> Checkout opened
+              <CreditCard className="size-3.5" /> Payment started
             </div>
             <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-slate-600">
-              <span>Gateway payment id: <span className="font-mono text-slate-800">{checkoutInfo.gatewayPaymentId}</span></span>
-              <span>Callback endpoint: <span className="font-mono text-slate-800">{checkoutInfo.callbackUrl}</span></span>
+              <span>Payment reference: <span className="font-mono text-slate-800">{checkoutInfo.gatewayPaymentId}</span></span>
             </div>
             <div className="mt-1 text-[11px] text-muted-foreground">
-              Use <span className="font-medium text-slate-700">Collect</span> on the pending row to simulate a successful gateway callback.
+              Use <span className="font-medium text-slate-700">Confirm payment</span> on the pending row once the fee has been received.
             </div>
           </div>
           <button
             type="button"
-            aria-label="Dismiss checkout"
+            aria-label="Dismiss payment notice"
             onClick={() => setCheckoutInfo(null)}
             className="rounded p-1 text-muted-foreground hover:bg-white/60 hover:text-foreground"
           >
@@ -384,12 +383,12 @@ export default function Payments() {
         </div>
       )}
 
-      {/* Reconciliation cards */}
+      {/* Payment summaries */}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card className="flex flex-col">
           <CardHeader
-            title="Reconciliation batches"
-            description="Online payments grouped by settlement date."
+            title="Payments by day"
+            description="Confirmed payments grouped by date."
             action={
               <Badge tone={batches.some((b) => b.exceptions > 0) ? 'warning' : 'success'} dot>
                 {batches.some((b) => b.exceptions > 0) ? 'Review needed' : 'All matched'}
@@ -398,18 +397,18 @@ export default function Payments() {
           />
           <CardContent className="flex flex-1 flex-col">
             {batches.length === 0 ? (
-              <EmptyState icon={<ReceiptText />} title="No settlement batches yet" description="Confirmed online payments will appear here grouped by settlement date." className="py-8" />
+              <EmptyState icon={<ReceiptText />} title="No payments confirmed yet" description="Confirmed payments will appear here grouped by date." className="py-8" />
             ) : (
               <div className="space-y-4">
                 <div className="flex items-end justify-between gap-3 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3">
                   <div>
-                    <div className="text-[11px] font-medium text-muted-foreground">Matched value</div>
+                    <div className="text-[11px] font-medium text-muted-foreground">Total confirmed</div>
                     <div className="mt-0.5 text-[20px] font-semibold leading-6 tracking-[-0.025em] text-slate-900 tabular">
                       {inr(batches.reduce((sum, b) => sum + b.amountPaise, 0))}
                     </div>
                   </div>
                   <div className="text-right text-[11px] text-muted-foreground">
-                    <span className="font-medium text-slate-700">{fmtNumber(totals.paid)}</span> entries · {batches.length} batch{batches.length === 1 ? '' : 'es'}
+                    <span className="font-medium text-slate-700">{fmtNumber(totals.paid)}</span> payments · {batches.length} day{batches.length === 1 ? '' : 's'}
                   </div>
                 </div>
 
@@ -427,17 +426,17 @@ export default function Payments() {
                             <div className="min-w-0">
                               <div className="font-mono text-[11.5px] font-medium text-slate-800">{batchId}</div>
                               <div className="mt-0.5 text-[11px] text-muted-foreground">
-                                {b.dateKey === 'unsettled' ? 'Settlement date pending' : fmtDate(`${b.dateKey}T00:00:00`)} · {fmtNumber(b.count)} entries · {inr(b.amountPaise)}
+                                {b.dateKey === 'unsettled' ? 'Date pending' : fmtDate(`${b.dateKey}T00:00:00`)} · {fmtNumber(b.count)} payments · {inr(b.amountPaise)}
                               </div>
                             </div>
                           </div>
                           <Badge tone={b.exceptions > 0 ? 'warning' : 'success'} dot>
-                            {b.exceptions > 0 ? `${b.exceptions} exception${b.exceptions === 1 ? '' : 's'}` : 'Matched'}
+                            {b.exceptions > 0 ? `${b.exceptions} to check` : 'Matched'}
                           </Badge>
                         </div>
                         <div className="mt-2.5 flex items-center gap-3 pl-[42px]">
                           <Progress value={matched} max={Math.max(1, b.count)} tone={b.exceptions > 0 ? 'warning' : 'success'} className="h-1" />
-                          <span className="w-16 whitespace-nowrap text-right text-[11px] text-muted-foreground tabular">{matched}/{b.count} matched</span>
+                          <span className="w-16 whitespace-nowrap text-right text-[11px] text-muted-foreground tabular">{matched}/{b.count} ok</span>
                         </div>
                       </div>
                     );
@@ -448,7 +447,7 @@ export default function Payments() {
             <div className="mt-auto pt-4">
               <div className="grid grid-cols-3 gap-2.5 border-t border-border pt-3.5">
                 <div>
-                  <div className="text-[10.5px] text-muted-foreground">Online collected</div>
+                  <div className="text-[10.5px] text-muted-foreground">Payments confirmed</div>
                   <div className="mt-0.5 text-[13px] font-semibold text-slate-900 tabular">{inr(paidTotalPaise)}</div>
                   <div className="text-[10.5px] text-muted-foreground">{fmtNumber(totals.paid)} payments</div>
                 </div>
@@ -466,24 +465,24 @@ export default function Payments() {
             </div>
           </CardContent>
           <div className="border-t border-border bg-[#fafbfc] px-4 py-3 text-[11px] leading-4 text-muted-foreground sm:px-5">
-            Duplicate callbacks and retried gateway events collapse into the original payment record.
+            A payment confirmed twice is still recorded only once.
           </div>
         </Card>
 
         <Card className="flex flex-col">
           <CardHeader
-            title="Exception breakdown"
-            description="Open items that need a finance check."
+            title="Items to check"
+            description="Open items for finance to look at."
             action={
               <Badge tone={exceptionTotal > 0 ? 'warning' : 'success'} dot>
-                {exceptionTotal > 0 ? `${exceptionTotal} open` : 'Zero exceptions'}
+                {exceptionTotal > 0 ? `${exceptionTotal} open` : 'All clear'}
               </Badge>
             }
           />
           <CardContent className="flex-1">
             <div className="flex items-end justify-between gap-3 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3">
               <div>
-                <div className="text-[11px] font-medium text-muted-foreground">Open exceptions</div>
+                <div className="text-[11px] font-medium text-muted-foreground">Open items</div>
                 <div className="mt-0.5 text-[20px] font-semibold leading-6 tracking-[-0.025em] text-slate-900 tabular">{exceptionTotal}</div>
               </div>
               <div className="text-right text-[11px] text-muted-foreground">
@@ -509,22 +508,22 @@ export default function Payments() {
             {exceptionTotal === 0 && (
               <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200/80 bg-emerald-50/60 px-3 py-2.5 text-[11.5px] leading-4 text-emerald-800">
                 <CheckCircle2 className="size-3.5 shrink-0" />
-                Nothing to reconcile — every confirmed fee has a gateway reference or an explicit waiver.
+                Nothing to check — every confirmed fee has a payment reference or a waiver.
               </div>
             )}
           </CardContent>
           <div className="border-t border-border bg-[#fafbfc] px-4 py-3 text-[11px] leading-4 text-muted-foreground sm:px-5">
-            Open exceptions never block a confirmed candidate from seat allocation.
+            Candidates with a confirmed fee can still be allocated while these are checked.
           </div>
         </Card>
       </div>
 
-      {/* Recent transactions */}
+      {/* Payments */}
       <Card className="mt-4 overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Recent transactions</div>
-            <div className="mt-0.5 text-xs text-muted-foreground">Fee events ordered by the most recent update.</div>
+            <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Payments</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">Newest updates first.</div>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-none">
@@ -566,7 +565,7 @@ export default function Payments() {
           <EmptyState
             icon={<ReceiptText />}
             title={rows.length === 0 ? 'No payments recorded yet' : 'No payments match this view'}
-            description={rows.length === 0 ? 'Create an application and open a checkout to see the fee ledger fill up.' : 'Try a different status filter or clear the search.'}
+            description={rows.length === 0 ? 'Create an application and start a payment to see records here.' : 'Try a different status filter or clear the search.'}
             action={
               rows.length > 0 ? (
                 <Button variant="outline" size="sm" onClick={() => { changeFilter('all'); setSearch(''); setOffset(0); }}>
@@ -611,7 +610,7 @@ export default function Payments() {
                               {r.gateway_payment_id}
                             </span>
                           ) : (
-                            <span className="text-[11.5px] text-muted-foreground">{r.status === 'waived' ? 'Fee waiver' : 'Awaiting checkout'}</span>
+                            <span className="text-[11.5px] text-muted-foreground">{r.status === 'waived' ? 'Fee waiver' : 'No payment yet'}</span>
                           )}
                         </Td>
                         <Td align="right" className="whitespace-nowrap text-[13px] font-medium text-slate-800 tabular">{inr(r.amount_paise)}</Td>
@@ -630,17 +629,17 @@ export default function Payments() {
                                 disabled={busyId !== null}
                                 loading={busyId === r.id}
                                 onClick={() => void openCheckout(r)}
-                                title="Open a gateway checkout for this applicant"
+                                title="Start a payment for this applicant"
                               >
-                                Checkout
+                                Start payment
                               </Button>
                               <Button
                                 size="sm"
                                 disabled={busyId !== null}
                                 onClick={() => void collect(r)}
-                                title="Simulate a successful gateway callback"
+                                title="Confirm this payment"
                               >
-                                <CreditCard className="size-3" /> Collect
+                                <CreditCard className="size-3" /> Confirm payment
                               </Button>
                             </div>
                           ) : r.status === 'waived' ? (
@@ -648,7 +647,7 @@ export default function Payments() {
                           ) : r.refund_status === 'refunded' ? (
                             <Badge tone="violet">Refunded</Badge>
                           ) : refundOpen ? (
-                            <Badge tone="warning">Refund {r.refund_status}</Badge>
+                            <Badge tone="warning">Refund {titleCase(r.refund_status)}</Badge>
                           ) : (
                             <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-emerald-700">
                               <BadgeCheck className="size-3.5" /> Settled
@@ -665,7 +664,7 @@ export default function Payments() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
               <span className="text-xs text-muted-foreground tabular">
                 Showing <span className="font-medium text-slate-700">{offset + 1}–{Math.min(offset + PAGE_SIZE, enriched.length)}</span> of{' '}
-                <span className="font-medium text-slate-700">{fmtNumber(enriched.length)}</span> transaction{enriched.length === 1 ? '' : 's'}
+                <span className="font-medium text-slate-700">{fmtNumber(enriched.length)}</span> payment{enriched.length === 1 ? '' : 's'}
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -674,7 +673,7 @@ export default function Payments() {
                   className="px-2"
                   disabled={currentPage <= 1 || loading}
                   onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                  aria-label="Previous transactions"
+                  aria-label="Previous payments"
                 >
                   <ChevronLeft className="size-3.5" />
                 </Button>
@@ -687,7 +686,7 @@ export default function Payments() {
                   className="px-2"
                   disabled={currentPage >= totalPages || loading}
                   onClick={() => setOffset(offset + PAGE_SIZE)}
-                  aria-label="Next transactions"
+                  aria-label="Next payments"
                 >
                   <ChevronRight className="size-3.5" />
                 </Button>

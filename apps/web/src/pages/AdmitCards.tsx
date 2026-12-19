@@ -146,10 +146,10 @@ export default function AdmitCards() {
       setLastBatchId(r.batchId);
       const b = await api.get<Batch>(`/api/admit-cards/batches/${r.batchId}`);
       setBatch(b);
-      if (r.total === 0) toast.info('Nothing to generate', 'Every eligible candidate already has a current admit card.');
-      else toast.success('Bulk generation queued', `${fmtNumber(r.total)} candidate(s) added to batch ${r.batchId.slice(0, 8)}…`);
+      if (r.total === 0) toast.info('Nothing to create', 'Every eligible candidate already has a current admit card.');
+      else toast.success('Generating admit cards', `${fmtNumber(r.total)} candidate${r.total === 1 ? '' : 's'} will receive a card shortly.`);
     } catch (e) {
-      toast.error('Could not start bulk generation', e instanceof Error ? e.message : String(e));
+      toast.error('Could not start generating cards', e instanceof Error ? e.message : String(e));
     } finally {
       setGenerating(false);
     }
@@ -160,10 +160,10 @@ export default function AdmitCards() {
     setDispatching(true);
     try {
       await api.post(`/api/admit-cards/batches/${batch.id}/dispatch`);
-      toast.info('Batch dispatched', 'Cards are being generated in the background.');
+      toast.info('Generating now', 'Cards are being created in the background.');
       await loadBatch(batch.id, true);
     } catch (e) {
-      toast.error('Dispatch failed', e instanceof Error ? e.message : String(e));
+      toast.error('Could not process this run', e instanceof Error ? e.message : String(e));
     } finally {
       setDispatching(false);
     }
@@ -189,7 +189,7 @@ export default function AdmitCards() {
           </>
         }
         title="Admit cards"
-        description="Issue hall tickets in bulk, and reissue a single card in the priority lane when a candidate’s details change."
+        description="Create admit cards for everyone who is ready, and replace a single card when a candidate’s details change."
         actions={
           <>
             <Button variant="outline" onClick={refresh} disabled={statsLoading}>
@@ -209,7 +209,7 @@ export default function AdmitCards() {
 
       {!canRun && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-[#fafbfc] px-4 py-2.5 text-xs text-muted-foreground">
-          <ShieldCheck className="size-3.5 shrink-0" /> Read-only access. Generating or reissuing cards requires admin or controller.
+          <ShieldCheck className="size-3.5 shrink-0" /> Read-only access. Creating or replacing cards requires an administrator or exam controller.
         </div>
       )}
 
@@ -228,13 +228,13 @@ export default function AdmitCards() {
               hint="One current card per eligible candidate"
             />
             <StatCard
-              label="Invalidated cards"
+              label="Replaced cards"
               value={statsLoading && !stats ? '—' : fmtNumber(stats?.invalid ?? 0)}
               icon={<CircleSlash2 />}
-              hint="Replaced or cancelled versions kept on record"
+              hint="Earlier cards that no longer work"
             />
             <StatCard
-              label="Latest batch"
+              label="Latest run"
               value={statsLoading && !stats ? '—' : fmtNumber(stats?.latestBatch?.total ?? batch?.total ?? 0)}
               icon={<FileStack />}
               tone="primary"
@@ -250,7 +250,7 @@ export default function AdmitCards() {
                     <span className="font-mono text-[10.5px]">{batch.id.slice(0, 8)}…</span>
                   </>
                 ) : (
-                  'No batch generated yet'
+                  'No cards created yet'
                 )
               }
             />
@@ -261,15 +261,15 @@ export default function AdmitCards() {
             <Card>
               <CardHeader
                 icon={<Layers className="size-4" />}
-                title="Latest generation batch"
-                description="Bulk cards are processed in the background."
+                title="Latest card run"
+                description="Cards are created in the background."
                 action={
                   batch ? (
                     <Badge tone={statusTone(batch.status)} dot>
                       {titleCase(batch.status)}
                     </Badge>
                   ) : (
-                    <Badge tone="neutral">No batch</Badge>
+                    <Badge tone="neutral">No run yet</Badge>
                   )
                 }
               />
@@ -282,7 +282,7 @@ export default function AdmitCards() {
                 ) : !batch ? (
                   <EmptyState
                     icon={<FileStack />}
-                    title="No admit card batch generated yet"
+                    title="No admit cards created yet"
                     description="Candidates with a confirmed fee and an allocated centre seat are eligible for a card."
                     action={
                       canRun ? (
@@ -299,15 +299,15 @@ export default function AdmitCards() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-[12.5px] font-semibold text-slate-800">{batch.id.slice(0, 8)}…</span>
-                            <Badge tone={batch.kind === 'bulk' ? 'primary' : 'violet'}>{titleCase(batch.kind)} batch</Badge>
+                            <Badge tone={batch.kind === 'bulk' ? 'primary' : 'violet'}>{batch.kind === 'bulk' ? 'Bulk run' : 'Single card'}</Badge>
                             {batch.kind !== 'bulk' && (
                               <Badge tone="violet">
-                                <Zap className="size-3" /> Priority lane
+                                <Zap className="size-3" /> Replacement
                               </Badge>
                             )}
                           </div>
                           <div className="mt-1.5 text-xs text-slate-600">
-                            {fmtNumber(batch.total)} candidate{batch.total === 1 ? '' : 's'} · {titleCase(batch.reason || batch.kind)}
+                            {fmtNumber(batch.total)} candidate{batch.total === 1 ? '' : 's'}
                           </div>
                           <div className="mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                             <span className="inline-flex items-center gap-1">
@@ -318,7 +318,7 @@ export default function AdmitCards() {
                         </div>
                         {batch.status !== 'completed' && canRun && (
                           <Button variant="outline" size="sm" loading={dispatching} onClick={() => void dispatchNow()}>
-                            <Send className="size-3.5" /> Dispatch now
+                            <Send className="size-3.5" /> Process now
                           </Button>
                         )}
                       </div>
@@ -329,7 +329,7 @@ export default function AdmitCards() {
                               ? 'All eligible candidates in this batch processed'
                               : batch.status === 'running'
                                 ? 'Generating cards…'
-                                : 'Queued for processing'}
+                                : 'Waiting to start'}
                           </span>
                           <span className="font-medium text-slate-700 tabular">{completion}%</span>
                         </div>
@@ -340,8 +340,8 @@ export default function AdmitCards() {
                     <dl className="grid gap-x-6 gap-y-2.5 rounded-xl border border-border px-4 py-3.5 text-xs sm:grid-cols-3">
                       {[
                         ['Candidates', fmtNumber(batch.total)],
-                        ['Batch type', titleCase(batch.kind)],
-                        ['Status', titleCase(batch.status)],
+                        ['Type', batch.kind === 'bulk' ? 'Bulk run' : 'Single card'],
+                        ['Status', batch.status === 'queued' ? 'Waiting' : batch.status === 'running' ? 'In progress' : titleCase(batch.status)],
                       ].map(([k, v]) => (
                         <div key={k}>
                           <dt className="text-[11px] text-muted-foreground">{k}</dt>
@@ -355,7 +355,7 @@ export default function AdmitCards() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-[#fafbfc] px-4 py-3 text-[11px] text-muted-foreground sm:px-5">
                 <span>Each candidate holds at most one active card.</span>
                 <Link to="/app/candidates" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-                  <UserRoundSearch className="size-3" /> Inspect a candidate <ArrowRight className="size-3" />
+                  <UserRoundSearch className="size-3" /> View candidates <ArrowRight className="size-3" />
                 </Link>
               </div>
             </Card>
@@ -398,17 +398,17 @@ function UrgentReissue({ canRun, onDone }: { canRun: boolean; onDone: () => void
     e.preventDefault();
     if (!selected) return;
     if (reason.trim().length < 4) {
-      toast.error('Reason too short', 'Give a short reason so the record explains the reissue.');
+      toast.error('Reason too short', 'Give a short reason so the record explains the replacement.');
       return;
     }
     setSubmitting(true);
     try {
       await api.post('/api/admit-cards/reissue', { applicantId: selected.id, reason: reason.trim() });
-      toast.success('Reissue queued', `${selected.name} · priority batch created`);
+      toast.success('Replacement started', `${selected.name} · the new card is being created`);
       setSelected(null);
       onDone();
     } catch (err) {
-      toast.error('Could not request reissue', err instanceof Error ? err.message : String(err));
+      toast.error('Could not replace this card', err instanceof Error ? err.message : String(err));
     } finally {
       setSubmitting(false);
     }
@@ -418,14 +418,14 @@ function UrgentReissue({ canRun, onDone }: { canRun: boolean; onDone: () => void
     <Card>
       <CardHeader
         icon={<Zap className="size-4" />}
-        title="Reissue one card"
-        description="Placed ahead of bulk generation."
-        action={<Badge tone="violet">Priority</Badge>}
+        title="Replace one admit card"
+        description="Started straight away, ahead of bulk runs."
+        action={<Badge tone="violet">Single card</Badge>}
       />
       <CardContent>
         {!canRun ? (
           <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3 text-xs leading-5 text-muted-foreground">
-            Reissuing requires admin or controller. You can still view card versions from the candidate ledger.
+            Replacing cards requires an administrator or exam controller. You can still check admit card status from the candidates page.
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-3.5">
@@ -469,7 +469,7 @@ function UrgentReissue({ canRun, onDone }: { canRun: boolean; onDone: () => void
                       <span className="block font-mono text-[10.5px] text-muted-foreground">{r.applicationNo}</span>
                     </span>
                     {r.activeCardVersion != null ? (
-                      <Badge tone="success">v{r.activeCardVersion}</Badge>
+                      <Badge tone="success">Update {r.activeCardVersion}</Badge>
                     ) : (
                       <Badge tone="neutral">No card</Badge>
                     )}
@@ -486,24 +486,24 @@ function UrgentReissue({ canRun, onDone }: { canRun: boolean; onDone: () => void
                     <div className="truncate text-xs font-medium text-slate-900">{selected.name}</div>
                     <div className="text-[11px] text-muted-foreground">
                       {selected.centreCode ? `${selected.centreCode} · Shift ${selected.shiftNo}` : 'Not allocated'} ·{' '}
-                      {selected.activeCardVersion != null ? `active card v${selected.activeCardVersion}` : 'no active card'}
+                      {selected.activeCardVersion != null ? `card issued (update ${selected.activeCardVersion})` : 'no admit card yet'}
                     </div>
                   </div>
                 </div>
                 {!selected.centreCode && (
                   <div className="mt-2.5 flex items-start gap-1.5 text-[11px] leading-4 text-amber-800">
-                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> No centre seat yet. The reissue is queued but the card is generated only after allocation.
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> No seat allocated yet. A card can only be created after a seat is allocated.
                   </div>
                 )}
               </div>
             )}
 
-            <Field label="Reason for reissue" hint="Recorded in the record’s history">
+            <Field label="Reason for replacement" hint="Saved on the candidate record">
               <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className="min-h-[62px]" />
             </Field>
 
             <Button type="submit" className="w-full" loading={submitting} disabled={!selected || submitting}>
-              <Zap className="size-3.5" /> Queue urgent reissue
+              <Zap className="size-3.5" /> Replace admit card
             </Button>
             <div className="text-[11px] leading-4 text-muted-foreground">
               The previous card stops being valid once the replacement is issued.

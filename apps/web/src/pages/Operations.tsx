@@ -236,28 +236,28 @@ export default function Operations() {
         {
           label: 'Seats filled',
           value: `${fmtNumber(alloc.allocated)} / ${fmtNumber(alloc.capacity)}`,
-          sub: `${pct(alloc.allocated, alloc.capacity)} of sanctioned capacity`,
+          sub: `${pct(alloc.allocated, alloc.capacity)} of total seats`,
         },
         {
-          label: 'Preference match',
+          label: '1st preference',
           value: runSummary ? pct(runSummary.byPreference['1'], Math.max(1, runSummary.allocated)) : '—',
-          sub: runSummary ? `${fmtNumber(firstPref)} placed at first preference` : 'No allocation run recorded',
+          sub: runSummary ? `${fmtNumber(firstPref)} placed at first preference` : 'No allocation yet',
         },
         {
           label: 'Awaiting a seat',
           value: fmtNumber(unallocated),
-          sub: unallocated > 0 ? 'No capacity left within preferences' : 'Every eligible candidate is placed',
+          sub: unallocated > 0 ? 'All seats in preferred districts are full' : 'Every fee-paid candidate is placed',
         },
       ],
       rows: districtRows,
-      footerTitle: 'Priority lane',
+      footerTitle: 'Accessible seats',
       footerText: `Accessible candidates are placed first${
         runSummary
           ? ` — ${fmtNumber(accessibleAllocated)} of ${fmtNumber(accessibleCandidates)} accessible seats filled`
           : ''
       }. ${
         unallocated > 0
-          ? `${fmtNumber(unallocated)} unallocated candidates are queued for the next capacity release.`
+          ? `${fmtNumber(unallocated)} candidates are waiting for seats to be added.`
           : 'No candidates are waiting for a seat.'
       }`,
     },
@@ -269,24 +269,24 @@ export default function Operations() {
           sub: `${pct(s.feesConfirmed, Math.max(1, s.applications))} of applications`,
         },
         {
-          label: 'Paid online',
+          label: 'Paid',
           value: fmtNumber(pay.paid),
           sub: `${pct(pay.paid, Math.max(1, payTotal))} of fee records`,
         },
         {
           label: 'Awaiting payment',
           value: fmtNumber(pay.created),
-          sub: pay.created > 0 ? 'Open checkout, not yet confirmed' : 'No open checkouts',
+          sub: pay.created > 0 ? 'Payment started, not yet confirmed' : 'No pending payments',
         },
       ],
       rows: [
-        { label: 'Paid via gateway', value: `${fmtNumber(pay.paid)} / ${fmtNumber(payTotal)}`, pct: Math.round((pay.paid / payTotal) * 100), tone: 'success' },
+        { label: 'Fees paid', value: `${fmtNumber(pay.paid)} / ${fmtNumber(payTotal)}`, pct: Math.round((pay.paid / payTotal) * 100), tone: 'success' },
         { label: 'Fee waivers confirmed', value: `${fmtNumber(pay.waived)} / ${fmtNumber(payTotal)}`, pct: Math.round((pay.waived / payTotal) * 100), tone: 'primary' },
         { label: 'Awaiting payment', value: `${fmtNumber(pay.created)} / ${fmtNumber(payTotal)}`, pct: Math.round((pay.created / payTotal) * 100), tone: 'warning' },
         { label: 'Fees pending at intake', value: `${fmtNumber(s.feesPending)} / ${fmtNumber(s.applications)}`, pct: Math.round((s.feesPending / Math.max(1, s.applications)) * 100), tone: 'warning' },
       ],
-      footerTitle: 'Fee ledger',
-      footerText: 'Every confirmed fee reconciles to a single payment record. Duplicate gateway callbacks and late retries are acknowledged without charging twice.',
+      footerTitle: 'Fee records',
+      footerText: 'Each confirmed fee is recorded once against the candidate. Duplicate or late payment confirmations never charge twice.',
     },
     evaluation: {
       metrics: [
@@ -296,16 +296,16 @@ export default function Operations() {
           sub: `${pct(sheets.scored, sheetsTotal)} evaluated`,
         },
         {
-          label: 'Normalisation',
-          value: norm ? `v${norm.version}` : '—',
-          sub: norm ? `Mean ${Number(norm.overallMean).toFixed(2)} · σ ${Number(norm.overallStddev).toFixed(2)}` : 'Not computed yet',
+          label: 'Shift adjustment',
+          value: norm ? `Update ${norm.version}` : '—',
+          sub: norm ? `Average ${Number(norm.overallMean).toFixed(2)} · std dev ${Number(norm.overallStddev).toFixed(2)}` : 'Not computed yet',
         },
         {
-          label: 'Published result',
-          value: resultRev ? `v${resultRev.revisionNo}` : '—',
+          label: 'Latest result',
+          value: resultRev ? `Update ${resultRev.revisionNo}` : '—',
           sub: resultRev
             ? `${titleCase(resultRev.status)} · ${fmtNumber(data.results.latestEntryCount)} entries`
-            : 'No revision on record',
+            : 'Not published yet',
         },
       ],
       rows: [
@@ -317,7 +317,7 @@ export default function Operations() {
           tone: 'warning',
         },
         {
-          label: 'Result entries in latest revision',
+          label: 'Entries in latest result',
           value: `${fmtNumber(data.results.latestEntryCount)} / ${fmtNumber(sheets.total)}`,
           pct: Math.round((data.results.latestEntryCount / sheetsTotal) * 100),
           tone: 'primary',
@@ -329,11 +329,11 @@ export default function Operations() {
           tone: 'primary',
         },
       ],
-      footerTitle: 'Publication gate',
+      footerTitle: 'Result checks',
       footerText: `${
-        gate ? (gate.ok ? 'Open' : `${gate.blockers.length} blocker${gate.blockers.length === 1 ? '' : 's'} pending`) : 'Status unavailable'
+        gate ? (gate.ok ? 'All checks passed' : `${gate.blockers.length} check${gate.blockers.length === 1 ? '' : 's'} still pending`) : 'Status unavailable'
       } · Answer keys are final for ${finalKeys} of ${data.scoring.keys.length} shifts${
-        norm ? ` · Normalisation v${norm.version} is locked to the latest revision` : ''
+        norm ? ` · Shift adjustment update ${norm.version} is applied` : ''
       }.`,
     },
   };
@@ -345,19 +345,19 @@ export default function Operations() {
       <PageHeader
         eyebrow={
           <>
-            <CalendarDays className="size-3.5" /> Operations · Recruitment 2026–27
+            <CalendarDays className="size-3.5" /> Overview · Recruitment 2026–27
           </>
         }
-        title="Operations overview"
-        description="A live view of candidate intake, allocation and exam readiness."
+        title="Overview"
+        description="A live view of candidate intake, seat allocation and exam readiness."
         actions={
           <>
             <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
               <Clock3 className="size-3.5" />
-              Snapshot {snapshotAt ? fmtDateTime(snapshotAt) : '—'}
+              Updated {snapshotAt ? fmtDateTime(snapshotAt) : '—'}
             </span>
             <Button variant="outline" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} /> Refresh snapshot
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} /> Refresh
             </Button>
           </>
         }
@@ -372,16 +372,16 @@ export default function Operations() {
               </span>
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-slate-900">
-                  {cancelledCentres.map((c) => c.code).join(', ')} cancelled — {fmtNumber(unallocated)} candidates unallocated
+                  {cancelledCentres.map((c) => c.code).join(', ')} closed — {fmtNumber(unallocated)} candidates still waiting
                 </div>
                 <div className="mt-0.5 text-xs leading-5 text-slate-600">
-                  Affected candidates were reassigned where capacity allowed. Review the allocation ledger before admit cards are issued.
+                  Affected candidates were moved where seats were free. Check seat allocation before admit cards are issued.
                 </div>
               </div>
             </div>
             <Link to="/app/allocation" className="shrink-0">
               <Button variant="outline" size="sm" className="bg-white">
-                Review allocation <ArrowRight className="size-3.5" />
+                Open seat allocation <ArrowRight className="size-3.5" />
               </Button>
             </Link>
           </div>
@@ -394,13 +394,13 @@ export default function Operations() {
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-slate-900">{fmtNumber(unallocated)} candidates are waiting for a seat</div>
                 <div className="mt-0.5 text-xs leading-5 text-slate-600">
-                  Preferences were exhausted at current centre capacity. Review the allocation ledger before admit cards are finalised.
+                  All seats in their preferred districts are full. Add seats in seat allocation before admit cards are finalised.
                 </div>
               </div>
             </div>
             <Link to="/app/allocation" className="shrink-0">
               <Button variant="outline" size="sm" className="bg-white">
-                Review allocation <ArrowRight className="size-3.5" />
+                Open seat allocation <ArrowRight className="size-3.5" />
               </Button>
             </Link>
           </div>
@@ -409,11 +409,11 @@ export default function Operations() {
             <div className="flex min-w-0 items-center gap-3">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
               <div className="text-[13px] text-slate-700">
-                <span className="font-semibold text-slate-900">Cycle is in steady state.</span> Every eligible candidate has a seat and no centre is cancelled.
+                <span className="font-semibold text-slate-900">Everything is on track.</span> Every fee-paid candidate has a seat and no centre is closed.
               </div>
             </div>
             <Link to="/app/allocation" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-              Open allocation <ArrowRight className="size-3.5" />
+              Open seat allocation <ArrowRight className="size-3.5" />
             </Link>
           </div>
         )}
@@ -439,7 +439,7 @@ export default function Operations() {
           tone="success"
           hint={
             <>
-              <span className="font-medium text-slate-700">{fmtNumber(pay.paid)}</span> paid online ·{' '}
+              <span className="font-medium text-slate-700">{fmtNumber(pay.paid)}</span> paid ·{' '}
               <span className="font-medium text-slate-700">{fmtNumber(pay.waived)}</span> waived
             </>
           }
@@ -463,8 +463,8 @@ export default function Operations() {
           tone="success"
           hint={
             <>
-              <span className="font-medium text-slate-700">{fmtNumber(s.cardsInvalid)}</span> invalidated
-              {latestBatch ? ` · latest batch ${titleCase(latestBatch.status)} (${fmtNumber(latestBatch.total)})` : ' · no batch generated yet'}
+              <span className="font-medium text-slate-700">{fmtNumber(s.cardsInvalid)}</span> replaced
+              {latestBatch ? ` · latest card run ${titleCase(latestBatch.status)} (${fmtNumber(latestBatch.total)})` : ' · no cards generated yet'}
             </>
           }
         />
@@ -473,14 +473,14 @@ export default function Operations() {
       <Card className="mt-4 overflow-hidden">
         <CardHeader
           className="items-center pb-4"
-          title="Workload & throughput"
-          description="Where the active cycle stands across each operational stage."
+          title="Cycle progress"
+          description="Where the current cycle stands across each stage."
           action={
             <Tabs
               value={tab}
               onChange={(v) => setTab(v as TabKey)}
               tabs={[
-                { value: 'allocation', label: 'Allocation' },
+                { value: 'allocation', label: 'Seat allocation' },
                 { value: 'payments', label: 'Payments' },
                 { value: 'evaluation', label: 'Evaluation' },
               ]}
@@ -499,7 +499,7 @@ export default function Operations() {
 
         <CardContent className="pt-5">
           {currentView.rows.length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">No workload rows recorded for this stage yet.</div>
+            <div className="py-6 text-center text-xs text-muted-foreground">No data recorded for this stage yet.</div>
           ) : (
             <div className="space-y-4">
               {currentView.rows.map((row) => (

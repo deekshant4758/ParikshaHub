@@ -445,6 +445,98 @@ export async function cancelCentreShift(code: string, traceId: string, actor: st
   });
 }
 
+/** Change the approved seat count for an active shift, never below current usage. */
+export async function updateShiftCapacity(
+  shiftId: string,
+  input: { capacity: number; accessibleCapacity: number },
+  traceId: string,
+  actor = 'system',
+) {
+  const capacity = Number(input.capacity);
+  const accessibleCapacity = Number(input.accessibleCapacity);
+  if (!Number.isInteger(capacity) || capacity < 1) {
+    throw Object.assign(new Error('Total seats must be a whole number of at least 1'), { status: 400 });
+  }
+  if (!Number.isInteger(accessibleCapacity) || accessibleCapacity < 0) {
+    throw Object.assign(new Error('Accessible seats must be a whole number, zero or more'), { status: 400 });
+  }
+  if (accessibleCapacity > capacity) {
+    throw Object.assign(new Error('Accessible seats cannot exceed total seats'), { status: 400 });
+  }
+
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${ALLOCATION_LOCK}))`);
+    const [shift] = await tx
+      .select({
+        id: centreShifts.id,
+        code: centres.code,
+        name: centres.name,
+        shiftNo: centreShifts.shiftNo,
+        capacity: centreShifts.capacity,
+        accessibleCapacity: centreShifts.accessibleCapacity,
+        status: centreShifts.status,
+      })
+      .from(centreShifts)
+      .innerJoin(centres, eq(centres.id, centreShifts.centreId))
+      .where(eq(centreShifts.id, shiftId))
+      .limit(1);
+    if (!shift) throw Object.assign(new Error('Centre shift not found'), { status: 404 });
+    if (shift.status !== 'active') {
+      throw Object.assign(new Error('Seats can only be changed for an active shift'), { status: 409 });
+    }
+
+    const [usage] = await tx
+      .select({
+        assigned: sql<number>`count(*)::int`,
+        accessibleAssigned: sql<number>`count(*) filter (where ${allocations.seatType} = 'accessible')::int`,
+      })
+      .from(allocations)
+      .where(eq(allocations.centreShiftId, shiftId));
+    const assigned = Number(usage?.assigned ?? 0);
+    const accessibleAssigned = Number(usage?.accessibleAssigned ?? 0);
+    if (capacity < assigned) {
+      throw Object.assign(new Error(`Total seats cannot be less than the ${assigned} seats already filled`), { status: 409 });
+    }
+    if (accessibleCapacity < accessibleAssigned) {
+      throw Object.assign(new Error(`Accessible seats cannot be less than the ${accessibleAssigned} already filled`), { status: 409 });
+    }
+    if (capacity - accessibleCapacity < assigned - accessibleAssigned) {
+      throw Object.assign(new Error('General seats cannot be less than the seats already filled'), { status: 409 });
+    }
+
+    const now = await getNow(tx);
+    await tx
+      .update(centreShifts)
+      .set({ capacity, accessibleCapacity, updatedAt: now })
+      .where(eq(centreShifts.id, shiftId));
+    await tx.insert(auditLog).values({
+      actor,
+      action: 'centre_shift.capacity_update',
+      entity: 'centre_shift',
+      entityId: shiftId,
+      detail: {
+        code: shift.code,
+        shiftNo: shift.shiftNo,
+        from: { capacity: shift.capacity, accessibleCapacity: shift.accessibleCapacity },
+        to: { capacity, accessibleCapacity },
+        assigned,
+        accessibleAssigned,
+      },
+      traceId,
+    });
+    return {
+      id: shiftId,
+      code: shift.code,
+      name: shift.name,
+      shiftNo: shift.shiftNo,
+      capacity,
+      accessibleCapacity,
+      assigned,
+      accessibleAssigned,
+    };
+  });
+}
+
 export async function allocationOverview() {
   const shiftRows = await db
     .select({

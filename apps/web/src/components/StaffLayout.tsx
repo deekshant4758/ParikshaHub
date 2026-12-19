@@ -106,13 +106,13 @@ function SidebarContent({
         <BrandMark />
         <span className="leading-tight">
           <span className="block text-[15px] font-semibold tracking-[-0.02em] text-slate-900">ParikshaHub</span>
-          <span className="block text-[10.5px] text-muted-foreground">Examination operations</span>
+          <span className="block text-[10.5px] text-muted-foreground">Exam management</span>
         </span>
       </Link>
 
       <div className="mt-5 rounded-lg border border-border bg-[#fafbfc] px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground">Active cycle</span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground">Current cycle</span>
           <ChevronsUpDown className="size-3.5 text-slate-400" />
         </div>
         <div className="mt-0.5 text-[12.5px] font-semibold tracking-[-0.01em] text-slate-800">Recruitment 2026–27</div>
@@ -123,7 +123,7 @@ function SidebarContent({
       </div>
 
       <nav className="scrollbar-thin -mr-1 mt-5 flex-1 overflow-y-auto pr-1">
-        <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground/80">Workspace</div>
+        <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-muted-foreground/80">Manage</div>
         <div className="flex flex-col gap-0.5">
           {WORKSPACE_NAV.map((item) => {
             const count = countFor[item.to];
@@ -201,7 +201,7 @@ function SidebarContent({
                 }}
                 className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-xs text-destructive hover:bg-destructive/5"
               >
-                <LogOut className="size-3.5" /> Sign out
+                <LogOut className="size-3.5" /> Sign out or switch account
               </button>
             </div>
           </>
@@ -258,12 +258,12 @@ export default function StaffLayout() {
     };
   }, [ready, user, location.pathname]);
 
-  const title = useMemo(() => PAGE_TITLES[location.pathname] ?? 'Workspace', [location.pathname]);
+  const title = useMemo(() => PAGE_TITLES[location.pathname] ?? 'Overview', [location.pathname]);
 
   if (!ready || !user || !isStaff(user)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-[13px] text-muted-foreground">
-        {ready ? 'Redirecting to sign in…' : 'Restoring your workspace…'}
+        {ready ? 'Redirecting to sign in…' : 'Loading…'}
       </div>
     );
   }
@@ -304,7 +304,7 @@ export default function StaffLayout() {
                 <Menu className="size-4" />
               </button>
               <div className="flex min-w-0 items-center gap-1.5 text-xs">
-                <span className="hidden text-muted-foreground sm:inline">Workspace</span>
+                <span className="hidden text-muted-foreground sm:inline">Manage</span>
                 <span className="hidden text-slate-300 sm:inline">/</span>
                 <span className="truncate font-medium text-slate-700">{title}</span>
               </div>
@@ -312,7 +312,7 @@ export default function StaffLayout() {
             <div className="flex items-center gap-3 sm:gap-4">
               <div className="hidden text-right leading-tight md:block">
                 <div className="text-[11.5px] font-medium text-slate-700">Saptagiri State Recruitment Board</div>
-                <div className="text-[10.5px] text-muted-foreground">Demo environment · simulated vendors</div>
+                <div className="text-[10.5px] text-muted-foreground">Demonstration data · no real payments</div>
               </div>
               <span className="hidden h-6 w-px bg-border md:block" />
               <Link

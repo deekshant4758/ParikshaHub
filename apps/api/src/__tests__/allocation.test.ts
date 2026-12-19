@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { db, pool } from '../platform/db.js';
 import { closeQueues } from '../platform/queues.js';
 import { allocations } from '../db/schema.js';
-import { allocationOverview, cancelCentreShift, runAllocation } from '../services/allocation.js';
+import { allocationOverview, cancelCentreShift, runAllocation, updateShiftCapacity } from '../services/allocation.js';
 import { addApplicant, addCentre, payApplicant, resetDb, DISTRICTS } from '../test/helpers.js';
 
 function mulberry32(seed: number) {
@@ -226,5 +226,45 @@ describe('Scenario 1 — deterministic seat allocation', () => {
     expect(sgpA?.status).toBe('cancelled');
     expect(sgpA?.assigned).toBe(0);
     await assertInvariants();
+  });
+
+  it('adds seats to an active shift, guards against going below usage, and places waiting candidates on rerun', async () => {
+    await addCentre('SGP-A', 'Alpha', 'Vijayawada', [{ shiftNo: 1, capacity: 1, accessibleCapacity: 0 }]);
+    const first = await addApplicant({ preferences: ['Vijayawada', 'Vijayawada', 'Vijayawada'], createdAt: new Date(Date.now() - 20_000) });
+    const second = await addApplicant({ preferences: ['Vijayawada', 'Vijayawada', 'Vijayawada'], createdAt: new Date(Date.now() - 10_000) });
+    await payApplicant(first);
+    await payApplicant(second);
+
+    const run1 = await runAllocation('tr_test_alloc');
+    expect(run1.allocated).toBe(1);
+    expect(run1.unallocated).toBe(1);
+
+    const shiftRows = await db.execute(sql`
+      select cs.id from centre_shifts cs join centres c on c.id = cs.centre_id where c.code = 'SGP-A' and cs.shift_no = 1
+    `);
+    const shiftId = (shiftRows.rows[0] as { id: string }).id;
+
+    // Cannot shrink below filled seats or make general seats negative.
+    await expect(updateShiftCapacity(shiftId, { capacity: 0, accessibleCapacity: 0 }, 'tr_test_cap', 'test-admin')).rejects.toMatchObject({ status: 400 });
+    await expect(updateShiftCapacity(shiftId, { capacity: 1, accessibleCapacity: 1 }, 'tr_test_cap', 'test-admin')).rejects.toMatchObject({ status: 409 });
+
+    const updated = await updateShiftCapacity(shiftId, { capacity: 2, accessibleCapacity: 0 }, 'tr_test_cap', 'test-admin');
+    expect(updated).toMatchObject({ code: 'SGP-A', shiftNo: 1, capacity: 2, accessibleCapacity: 0, assigned: 1 });
+
+    const run2 = await runAllocation('tr_test_alloc');
+    expect(run2.reused ?? false).toBe(false);
+    expect(run2.inputHash).not.toBe(run1.inputHash);
+    expect(run2.allocated).toBe(2);
+    await assertInvariants();
+
+    // Going back below the new usage is refused.
+    await expect(updateShiftCapacity(shiftId, { capacity: 1, accessibleCapacity: 0 }, 'tr_test_cap', 'test-admin')).rejects.toMatchObject({ status: 409 });
+
+    const audit = await db.execute(sql`select detail from audit_log where action = 'centre_shift.capacity_update' order by created_at desc limit 1`);
+    expect((audit.rows[0] as { detail: { from: unknown; to: unknown; assigned: number } }).detail).toMatchObject({
+      from: { capacity: 1, accessibleCapacity: 0 },
+      to: { capacity: 2, accessibleCapacity: 0 },
+      assigned: 1,
+    });
   });
 });

@@ -2,7 +2,8 @@
 
 Exam operations platform for the **Saptagiri State Recruitment Board** (a fictional board, demo data only). It covers one recruitment cycle end to end: candidate applications and fees, centre and seat allocation, admit cards with QR verification, hub-based OMR ingestion, answer-key revisions and objections, scoring and normalisation, gated result publication with merit lists, candidate notifications and signed hand-offs to recruiting departments.
 
-> **Live URL:** _not yet deployed — see [Free hosting](#free-hosting-from-scratch) for the one-click Render + free managed services setup._
+> **Live URL:** <https://parikshahub-bb4v.onrender.com> — hosted on Render (free tier, so the first request after idle may take a moment to wake).
+>
 > **Walkthrough video:** _link to be added before submission._
 
 Every screen in the web app is wired to the real API and database — there are no static mock screens. The UI uses a restrained operational design: a cool light canvas, white cards with thin borders, deep-blue primary actions, Inter for text and IBM Plex Mono for identifiers and hashes.

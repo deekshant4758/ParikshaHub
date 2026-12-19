@@ -25,7 +25,6 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CopyButton,
   EmptyState,
   ErrorState,
   Field,
@@ -155,7 +154,7 @@ export default function Objections() {
       else toast.success('Objection fee collected', `${row.applicant_name ?? 'Candidate'} · Q${row.question_no} · ${inr(row.amount_paise ?? 10000)}`);
       await load(true);
     } catch (e) {
-      toast.error('Could not collect fee', e instanceof Error ? e.message : String(e));
+      toast.error('Could not collect this fee', e instanceof Error ? e.message : String(e));
     } finally {
       setBusyId(null);
     }
@@ -170,7 +169,7 @@ export default function Objections() {
       if (outcome === 'upheld') {
         toast.success(
           res.refunded ? 'Objection upheld · fee refunded' : 'Objection upheld',
-          res.refunded ? 'A refund was issued and recorded. The examination desk can now revise the key if needed.' : 'No paid fee was pending refund, or it was already refunded.',
+          res.refunded ? 'A refund was issued and recorded. The examination desk can now update the key if needed.' : 'No paid fee was pending refund, or it was already refunded.',
         );
       } else {
         toast.success('Objection rejected', res.changed === false ? 'The objection was already resolved.' : 'The candidate’s challenge was not accepted. The fee is retained.');
@@ -178,7 +177,7 @@ export default function Objections() {
       setResolveTarget(null);
       await load(true);
     } catch (e) {
-      toast.error('Could not resolve objection', e instanceof Error ? e.message : String(e));
+      toast.error('Could not resolve this objection', e instanceof Error ? e.message : String(e));
     } finally {
       setBusyId(null);
     }
@@ -193,7 +192,7 @@ export default function Objections() {
           </>
         }
         title="Answer key objections"
-        description="Candidates challenge a question against the key version in force. Each challenge carries a fee; upholding it refunds the fee exactly once."
+        description="Candidates can challenge an answer in the current answer key. Each challenge carries a fee, which is refunded if the challenge is upheld."
         actions={
           <>
             <Button variant="outline" className="rounded-xl" onClick={() => void load(true)} loading={refreshing}>
@@ -214,11 +213,11 @@ export default function Objections() {
           hint={`${fmtNumber(stats.filed)} awaiting decision · ${fmtNumber(stats.upheld)} upheld · ${fmtNumber(stats.rejected)} rejected`}
         />
         <StatCard
-          label="Awaiting decision"
+          label="Open objections"
           value={loading && rows.length === 0 ? '—' : fmtNumber(stats.filed)}
           icon={<Gavel className="size-4" />}
           tone={stats.filed > 0 ? 'warning' : 'success'}
-          hint={stats.filed > 0 ? 'Examiner marks each challenge upheld or rejected' : 'No open challenges'}
+          hint={stats.filed > 0 ? 'Each challenge is marked upheld or rejected' : 'No open challenges'}
         />
         <StatCard
           label="Upheld"
@@ -273,7 +272,7 @@ export default function Objections() {
             title={rows.length === 0 ? 'No objections filed yet' : 'No objections match this view'}
             description={
               rows.length === 0
-                ? 'When a candidate challenges a question against the current key version, it appears here with its fee state. File a challenge on a candidate’s behalf if they wrote to the helpdesk.'
+                ? 'When a candidate challenges a question in the current answer key, it appears here along with the fee status. File a challenge on a candidate’s behalf if they contacted the helpdesk.'
                 : 'Try another status tab or clear your search.'
             }
             action={
@@ -290,7 +289,7 @@ export default function Objections() {
               <tr>
                 <Th>Candidate</Th>
                 <Th>Challenge</Th>
-                <Th>Key version</Th>
+                <Th>Answer key</Th>
                 <Th>Reason</Th>
                 <Th>Status</Th>
                 <Th>Fee</Th>
@@ -324,7 +323,7 @@ export default function Objections() {
                     <Td>
                       {keyRow ? (
                         <div>
-                          <span className="font-mono text-xs font-medium">v{keyRow.version}</span>
+                          <span className="font-mono text-xs font-medium">Update {keyRow.version}</span>
                           <span className="text-[10px] text-muted-foreground ml-1.5">{titleCase(keyRow.status)}</span>
                         </div>
                       ) : (
@@ -402,7 +401,7 @@ export default function Objections() {
             Showing {fmtNumber(visible.length)} of {fmtNumber(rows.length)} objection(s)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5 text-primary" /> Fee is charged once per challenge · upheld challenges are refunded exactly once
+            <ShieldCheck className="size-3.5 text-primary" /> Fee is charged once per challenge · upheld challenges are refunded once
           </span>
         </div>
       </Card>
@@ -454,14 +453,14 @@ export default function Objections() {
                 <>
                   <RotateCcw className="size-3.5 shrink-0 mt-0.5" />
                   <span>
-                    Upholding marks the challenge accepted. If the {inr(resolveTarget.row.amount_paise ?? 10000)} fee was paid it is refunded automatically, once and
-                    only once. To change scoring for everyone in the shift, follow up by revising the answer key in Scoring.
+                    Upholding accepts the challenge. If the {inr(resolveTarget.row.amount_paise ?? 10000)} fee was paid it is refunded automatically,
+                    and only once. To change scoring for everyone in the shift, follow up by updating the answer key in Scoring.
                   </span>
                 </>
               ) : (
                 <>
                   <AlertTriangle className="size-3.5 shrink-0 mt-0.5" />
-                  <span>Rejecting closes the challenge and retains the fee. This decision is final for the objection record.</span>
+                  <span>Rejecting closes the challenge and keeps the fee. This decision is final for this objection.</span>
                 </>
               )}
             </div>
@@ -544,7 +543,7 @@ function FileObjectionModal({ keys, onClose, onDone }: { keys: KeyRow[]; onClose
       return;
     }
     if (!keyVersionId) {
-      setError('No answer key version exists for this shift yet.');
+      setError('No answer key exists for this shift yet.');
       return;
     }
     if (reason.trim().length < 5) {
@@ -573,7 +572,7 @@ function FileObjectionModal({ keys, onClose, onDone }: { keys: KeyRow[]; onClose
       open
       onClose={() => { if (!submitting) onClose(); }}
       title="File an answer key objection"
-      description="Records the challenge against the key version currently in force. A ₹100 fee is created; collect it from the finance desk or reject if unpaid."
+      description="Records a challenge against the answer key currently in use. A ₹100 fee is added; collect it from the finance desk or reject if unpaid."
       size="lg"
       footer={
         <>
@@ -659,7 +658,7 @@ function FileObjectionModal({ keys, onClose, onDone }: { keys: KeyRow[]; onClose
             <Select value={shiftNo} onChange={(e) => setShiftNo(Number(e.target.value))} disabled={submitting}>
               {[1, 2, 3].map((n) => (
                 <option key={n} value={n}>
-                  Shift {n}{latestKeys.get(n) ? ` · key v${latestKeys.get(n)!.version} (${titleCase(latestKeys.get(n)!.status)})` : ' · no key'}
+                  Shift {n}{latestKeys.get(n) ? ` · answer key update ${latestKeys.get(n)!.version} (${titleCase(latestKeys.get(n)!.status)})` : ' · no key yet'}
                 </option>
               ))}
             </Select>
@@ -676,17 +675,16 @@ function FileObjectionModal({ keys, onClose, onDone }: { keys: KeyRow[]; onClose
           </Field>
         </div>
 
-        <Field label="Answer key version challenged" hint="The version currently in force for the shift">
+        <Field label="Answer key challenged" hint="The answer key currently in use for the shift">
           <div className="rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-xs flex items-center justify-between gap-3">
             {shiftKey ? (
               <>
                 <span>
-                  <span className="font-mono font-medium">v{shiftKey.version}</span> · {titleCase(shiftKey.status)} · created {fmtDateTime(shiftKey.createdAt)}
+                  <span className="font-medium">Update {shiftKey.version}</span> · {titleCase(shiftKey.status)} · created {fmtDateTime(shiftKey.createdAt)}
                 </span>
-                <CopyButton text={shiftKey.id} label="Copy key id" />
               </>
             ) : (
-              <span className="text-muted-foreground">No key version exists for shift {shiftNo} yet.</span>
+              <span className="text-muted-foreground">No answer key exists for shift {shiftNo} yet.</span>
             )}
           </div>
         </Field>
@@ -703,8 +701,8 @@ function FileObjectionModal({ keys, onClose, onDone }: { keys: KeyRow[]; onClose
 
         <div className="rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-[11px] text-muted-foreground leading-relaxed flex items-start gap-2">
           <ShieldCheck className="size-3.5 shrink-0 mt-0.5 text-primary" />
-          One challenge per candidate, shift and question. If upheld, the fee is refunded once; to change the key for everyone, the examination desk must still
-          revise the key version in Scoring.
+          One challenge per candidate, shift and question. If upheld, the fee is refunded once. To change the answer for everyone, the examination desk must still
+          update the answer key in Scoring.
         </div>
       </form>
     </Modal>

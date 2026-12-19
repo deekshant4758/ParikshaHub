@@ -38,7 +38,7 @@ import {
   paymentStats,
   resolveObjection,
 } from './services/payments.js';
-import { allocationOverview, cancelCentreShift, latestRun, runAllocation } from './services/allocation.js';
+import { allocationOverview, cancelCentreShift, latestRun, runAllocation, updateShiftCapacity } from './services/allocation.js';
 import {
   admitCardStats,
   dispatchAdmitBatch,
@@ -358,6 +358,17 @@ export function createApp() {
       return;
     }
     res.json(await cancelCentreShift(code, req.traceId, actor(req)));
+  }));
+
+  app.post('/api/allocation/shifts/:id/capacity', ops, ah(async (req, res) => {
+    res.json(
+      await updateShiftCapacity(
+        String(req.params.id),
+        { capacity: req.body?.capacity, accessibleCapacity: req.body?.accessibleCapacity },
+        req.traceId,
+        actor(req),
+      ),
+    );
   }));
 
   /* ----------------------- ops: admit cards ------------------------- */

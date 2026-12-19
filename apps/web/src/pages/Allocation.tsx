@@ -28,6 +28,7 @@ import {
   CardHeader,
   EmptyState,
   ErrorState,
+  Field,
   Input,
   Modal,
   PageHeader,
@@ -123,7 +124,9 @@ export default function Allocation() {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [search, setSearch] = useState('');
   const [cancelTarget, setCancelTarget] = useState<CentreGroup | null>(null);
-  const [lastAction, setLastAction] = useState<{ kind: 'run' | 'cancel'; text: string; details?: string } | null>(null);
+  const [capTarget, setCapTarget] = useState<CentreGroup | null>(null);
+  const [capDraft, setCapDraft] = useState<Record<string, { capacity: string; accessibleCapacity: string }>>({});
+  const [lastAction, setLastAction] = useState<{ kind: 'run' | 'cancel' | 'capacity'; text: string; details?: string } | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -217,17 +220,80 @@ export default function Allocation() {
     try {
       const r = await api.post('/api/allocation/run');
       const msg = r.reused
-        ? `Identical inputs — reused run ${r.runNo ?? 'from history'} without moving any seats`
-        : `Allocation ${r.runNo ?? ''} complete: ${fmtNumber(r.allocated ?? 0)} allocated, ${fmtNumber(r.unallocated ?? 0)} unallocated`;
-      toast.success(r.reused ? 'Allocation reused' : 'Allocation complete', msg);
+        ? 'Nothing changed since the last run, so existing seats were kept.'
+        : `Allocation complete: ${fmtNumber(r.allocated ?? 0)} placed, ${fmtNumber(r.unallocated ?? 0)} still waiting.`;
+      toast.success(r.reused ? 'No changes needed' : 'Allocation complete', msg);
       setLastAction({
         kind: 'run',
         text: msg,
-        details: `Accessible seats ${r.accessibleAllocated ?? 0}/${r.accessibleCandidates ?? 0} · over capacity ${r.overCapacity ?? 0}`,
+        details: `Accessible seats placed ${r.accessibleAllocated ?? 0}/${r.accessibleCandidates ?? 0} · ${r.overCapacity ? `${r.overCapacity} shift(s) over capacity` : 'every shift within capacity'}`,
       });
       await load();
     } catch (e) {
       toast.error('Allocation failed', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function openCapacity(g: CentreGroup) {
+    const draft: Record<string, { capacity: string; accessibleCapacity: string }> = {};
+    for (const s of g.shifts) {
+      if (s.status === 'active') {
+        draft[s.id] = { capacity: String(s.capacity), accessibleCapacity: String(s.accessibleCapacity) };
+      }
+    }
+    setCapDraft(draft);
+    setCapTarget(g);
+  }
+
+  async function saveCapacity() {
+    if (!capTarget) return;
+    const changes: Array<{ shift: Shift; capacity: number; accessibleCapacity: number }> = [];
+    for (const s of capTarget.shifts) {
+      if (s.status !== 'active') continue;
+      const d = capDraft[s.id];
+      if (!d) continue;
+      const capacity = Number(d.capacity);
+      const accessibleCapacity = Number(d.accessibleCapacity);
+      if (!Number.isInteger(capacity) || capacity < 1 || capacity < s.assigned) {
+        toast.error('Check total seats', `Shift ${s.shiftNo} already has ${s.assigned} seats filled, so total seats cannot be lower than ${Math.max(1, s.assigned)}.`);
+        return;
+      }
+      if (!Number.isInteger(accessibleCapacity) || accessibleCapacity < s.accessibleAssigned || accessibleCapacity > capacity) {
+        toast.error('Check accessible seats', `Shift ${s.shiftNo} has ${s.accessibleAssigned} accessible seats filled and cannot exceed total seats.`);
+        return;
+      }
+      if (capacity - accessibleCapacity < s.assigned - s.accessibleAssigned) {
+        toast.error('Check general seats', `Shift ${s.shiftNo} needs room for the general seats already filled.`);
+        return;
+      }
+      if (capacity !== s.capacity || accessibleCapacity !== s.accessibleCapacity) {
+        changes.push({ shift: s, capacity, accessibleCapacity });
+      }
+    }
+    if (changes.length === 0) {
+      toast.info('No changes', 'Update a seat count before saving.');
+      return;
+    }
+    setBusy('capacity');
+    try {
+      for (const c of changes) {
+        await api.post(`/api/allocation/shifts/${c.shift.id}/capacity`, {
+          capacity: c.capacity,
+          accessibleCapacity: c.accessibleCapacity,
+        });
+      }
+      setCapTarget(null);
+      toast.success('Seats updated', 'Run allocation again to place candidates who are waiting for a seat.');
+      setLastAction({
+        kind: 'capacity',
+        text: `${capTarget.code} updated for ${changes.length} shift${changes.length === 1 ? '' : 's'}.`,
+        details: 'Run allocation again to use the new seats.',
+      });
+      await load();
+    } catch (e) {
+      toast.error('Could not update seats', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(null);
     }
@@ -246,7 +312,7 @@ export default function Allocation() {
         setLastAction({
           kind: 'cancel',
           text: msg,
-          details: 'Moved candidates keep their seat type where possible; old admit cards invalidate and new cards queue in the urgent lane.',
+          details: 'Moved candidates keep their seat type where possible. Their old admit cards stop working and replacement cards are created automatically.',
         });
       }
       setCancelTarget(null);
@@ -308,7 +374,7 @@ export default function Allocation() {
           </>
         }
         title="Seat allocation"
-        description="Preference-first placement across active centres, with accessible seats reserved first."
+        description="Places candidates in their preferred centre district, with accessible seats reserved first."
         actions={
           <>
             <Button variant="outline" onClick={() => void load()} disabled={loading || busy !== null}>
@@ -328,7 +394,7 @@ export default function Allocation() {
 
       {!canRun && (
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-[#fafbfc] px-4 py-2.5 text-xs text-muted-foreground">
-          <ShieldAlert className="size-3.5 shrink-0" /> You have read-only access to allocation. Running allocation or cancelling a centre requires admin or controller.
+          <ShieldAlert className="size-3.5 shrink-0" /> You have read-only access to seat allocation. Changing seats or running allocation requires an administrator or exam controller.
         </div>
       )}
 
@@ -357,7 +423,7 @@ export default function Allocation() {
           value={fmtNumber(ov.unallocated)}
           icon={<TriangleAlert />}
           tone={ov.unallocated > 0 ? 'warning' : 'default'}
-          hint={ov.unallocated > 0 ? 'No capacity left within their preferences' : 'Every eligible candidate has a seat'}
+          hint={ov.unallocated > 0 ? 'All seats in their preferred districts are full' : 'Every fee-paid candidate has a seat'}
         />
       </div>
 
@@ -371,10 +437,10 @@ export default function Allocation() {
               </span>
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-slate-900">
-                  {cancelledGroups.map((c) => c.code).join(', ')} cancelled — {fmtNumber(ov.unallocated)} candidates unallocated
+                  {cancelledGroups.map((c) => c.code).join(', ')} closed — {fmtNumber(ov.unallocated)} candidates still waiting
                 </div>
                 <div className="mt-0.5 text-xs leading-5 text-slate-600">
-                  Affected candidates were reassigned where capacity allowed. Re-run allocation after adding capacity.
+                  Affected candidates were moved where capacity allowed. Add seats and run allocation again to place anyone still waiting.
                 </div>
               </div>
             </div>
@@ -393,7 +459,7 @@ export default function Allocation() {
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-slate-900">{fmtNumber(ov.unallocated)} candidates are waiting for a seat</div>
                 <div className="mt-0.5 text-xs leading-5 text-slate-600">
-                  Their preference list was exhausted at current centre capacity. Add seats to a preferred district and re-run allocation.
+                  All seats in their preferred districts are full. Add seats to a centre below and run allocation again.
                 </div>
               </div>
             </div>
@@ -406,7 +472,7 @@ export default function Allocation() {
             <div className="flex min-w-0 items-center gap-3">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
               <div className="text-[13px] text-slate-700">
-                <span className="font-semibold text-slate-900">Every eligible candidate has a seat.</span> No centre is cancelled and no shift is over capacity.
+                <span className="font-semibold text-slate-900">Every fee-paid candidate has a seat.</span> No centre is closed and no shift is over capacity.
               </div>
             </div>
             <span className="text-[11px] text-muted-foreground">{activeGroups.length} active centres · {activeShiftCount} shifts</span>
@@ -429,7 +495,7 @@ export default function Allocation() {
             )}
             <div className="min-w-0">
               <div className="text-xs font-semibold text-slate-900">
-                {lastAction.kind === 'cancel' ? 'Centre cancellation processed' : 'Allocation run recorded'}
+                {lastAction.kind === 'cancel' ? 'Centre closed' : lastAction.kind === 'capacity' ? 'Centre seats updated' : 'Allocation run recorded'}
               </div>
               <div className="mt-0.5 text-xs leading-5 text-slate-600">{lastAction.text}</div>
               {lastAction.details && <div className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{lastAction.details}</div>}
@@ -446,7 +512,7 @@ export default function Allocation() {
         <Card className="flex flex-col">
           <CardHeader
             title="Centre capacity"
-            description="Seats filled against sanctioned capacity by district."
+            description="Seats filled against total capacity by district."
             action={
               <Badge tone={ov.capacity > 0 && ov.allocated >= ov.capacity ? 'warning' : 'primary'} dot>
                 {fillPct} filled
@@ -482,7 +548,7 @@ export default function Allocation() {
           <div className="grid grid-cols-3 divide-x divide-border border-t border-border bg-[#fafbfc] text-center">
             <div className="px-3 py-2.5">
               <div className="text-[15px] font-semibold tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(ov.capacity)}</div>
-              <div className="text-[10.5px] text-muted-foreground">sanctioned seats</div>
+              <div className="text-[10.5px] text-muted-foreground">total seats</div>
             </div>
             <div className="px-3 py-2.5">
               <div className="text-[15px] font-semibold tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(ov.capacity - ov.allocated)}</div>
@@ -524,8 +590,8 @@ export default function Allocation() {
                 },
                 {
                   icon: ShieldAlert,
-                  title: 'Hard capacity guard',
-                  body: 'No shift is ever filled beyond its sanctioned seats; unplaced candidates stay unallocated.',
+                  title: 'Capacity limit',
+                  body: 'No shift is filled beyond its approved seats; anyone not placed stays on the waiting list.',
                 },
               ].map((rule, i) => (
                 <li key={rule.title} className="flex gap-3">
@@ -581,7 +647,7 @@ export default function Allocation() {
           <div>
             <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Centres &amp; shifts</div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              Cancelling a centre closes all of its active shifts and re-seats only its assigned candidates.
+              Add seats to a centre to make room for waiting candidates. Closing a centre moves only its assigned candidates and creates replacement admit cards for them.
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -612,7 +678,7 @@ export default function Allocation() {
                 { value: 'all', label: 'All', count: counts.all },
                 { value: 'active', label: 'Active', count: counts.active },
                 { value: 'attention', label: 'Full or tight', count: counts.attention },
-                { value: 'cancelled', label: 'Cancelled', count: counts.cancelled },
+                { value: 'cancelled', label: 'Closed', count: counts.cancelled },
               ]}
             />
           </div>
@@ -721,7 +787,7 @@ export default function Allocation() {
                     <Td className="hidden whitespace-nowrap sm:table-cell">
                       <div className="flex flex-wrap items-center gap-1">
                         <Badge tone={g.active ? 'success' : 'danger'} dot>
-                          {g.active ? 'Active' : 'Cancelled'}
+                          {g.active ? 'Active' : 'Closed'}
                         </Badge>
                         {full && <Badge tone="warning">At capacity</Badge>}
                         {g.active && accFull && !full && <Badge tone="warning">Accessible full</Badge>}
@@ -729,15 +795,25 @@ export default function Allocation() {
                     </Td>
                     <Td align="right">
                       {g.active && canRun ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="border-destructive/25 text-destructive hover:border-destructive/40 hover:bg-destructive/5"
-                          onClick={() => setCancelTarget(g)}
-                          disabled={busy !== null}
-                        >
-                          <CircleSlash2 className="size-3" /> Cancel centre
-                        </Button>
+                        <div className="flex justify-end gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openCapacity(g)}
+                            disabled={busy !== null}
+                          >
+                            <Plus className="size-3" /> Add seats
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="border-destructive/25 text-destructive hover:border-destructive/40 hover:bg-destructive/5"
+                            onClick={() => setCancelTarget(g)}
+                            disabled={busy !== null}
+                          >
+                            <CircleSlash2 className="size-3" /> Close centre
+                          </Button>
+                        </div>
                       ) : g.active ? (
                         <span className="text-[11px] text-muted-foreground">Read only</span>
                       ) : (
@@ -756,19 +832,16 @@ export default function Allocation() {
             <>
               <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Clock3 className="size-3" />
-                Latest run <span className="font-mono font-medium text-slate-700">{run.runNo}</span>
+                Last allocation <span className="font-mono font-medium text-slate-700">{run.runNo}</span>
                 <Badge tone={statusTone(run.status)} dot className="text-[10px]">
                   {titleCase(run.status)}
                 </Badge>
                 <span>· {fmtDateTime(run.completedAt ?? run.createdAt)}</span>
               </span>
-              <span className="font-mono text-[10px] text-slate-400" title={run.inputHash}>
-                input hash {run.inputHash ? `${run.inputHash.slice(0, 16)}…` : '—'}
-              </span>
             </>
           ) : (
             <span className="inline-flex items-center gap-1.5">
-              <Plus className="size-3" /> No allocation run recorded yet
+              <Plus className="size-3" /> No allocation run yet
             </span>
           )}
         </div>
@@ -777,7 +850,7 @@ export default function Allocation() {
       <Modal
         open={cancelTarget !== null}
         onClose={() => { if (busy !== 'cancel') setCancelTarget(null); }}
-        title={highlight ? `Cancel centre ${highlight.code}?` : 'Cancel centre?'}
+        title={highlight ? `Close centre ${highlight.code}?` : 'Close centre?'}
         description="The centre stops accepting candidates and all of its active shifts are closed. This cannot be undone from here."
         size="md"
         footer={
@@ -786,7 +859,7 @@ export default function Allocation() {
               Keep centre active
             </Button>
             <Button variant="destructive" loading={busy === 'cancel'} onClick={() => void confirmCancel()}>
-              <CircleSlash2 className="size-3.5" /> Cancel centre &amp; reassign
+              <CircleSlash2 className="size-3.5" /> Close centre &amp; move candidates
             </Button>
           </>
         }
@@ -827,9 +900,9 @@ export default function Allocation() {
               <ul className="space-y-2 text-xs leading-5 text-muted-foreground">
                 {[
                   'All active shifts at this centre are cancelled together.',
-                  'Only candidates currently assigned here are considered for reassignment, in application-time and preference order.',
-                  'Accessible candidates are placed in accessible seats first; if no seat is found they are reported as unallocated.',
-                  'Unaffected candidates stay exactly where they are. Every moved candidate gets a reissued admit card and a notification.',
+                  'Moved candidates are placed in their preferred districts where seats are free.',
+                  'Accessible candidates are placed in accessible seats first; if no seat is found they are shown as waiting.',
+                  'Unaffected candidates stay where they are. Every moved candidate gets a replacement admit card and a notification.',
                 ].map((t) => (
                   <li key={t} className="flex items-start gap-2">
                     <ArrowRight className="mt-1 size-3 shrink-0 text-primary" /> {t}
@@ -838,7 +911,76 @@ export default function Allocation() {
               </ul>
             </div>
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[11.5px] leading-4 text-amber-900">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" /> Existing admit cards for moved candidates become invalid immediately and replacements queue ahead of bulk batches.
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" /> Existing admit cards for moved candidates stop working immediately and replacement cards are created automatically.
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={capTarget !== null}
+        onClose={() => { if (busy !== 'capacity') setCapTarget(null); }}
+        title={capTarget ? `Seats at ${capTarget.code}` : 'Add seats'}
+        description="Increase the seats available at active shifts. Run allocation again after saving to place candidates who are waiting."
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCapTarget(null)} disabled={busy === 'capacity'}>
+              Cancel
+            </Button>
+            <Button loading={busy === 'capacity'} onClick={() => void saveCapacity()}>
+              <CheckCircle2 className="size-3.5" /> Save seats
+            </Button>
+          </>
+        }
+      >
+        {capTarget && (
+          <div className="space-y-3">
+            {capTarget.shifts.filter((s) => s.status === 'active').map((s) => {
+              const d = capDraft[s.id] ?? { capacity: String(s.capacity), accessibleCapacity: String(s.accessibleCapacity) };
+              return (
+                <div key={s.id} className="rounded-lg border border-border p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-medium text-slate-800">
+                      Shift {s.shiftNo} <span className="font-normal text-muted-foreground">· {s.examDate}</span>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {s.assigned} filled · {s.accessibleAssigned} accessible
+                    </div>
+                  </div>
+                  <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
+                    <Field label="Total seats">
+                      <Input
+                        type="number"
+                        min={s.assigned}
+                        value={d.capacity}
+                        onChange={(e) =>
+                          setCapDraft((prev) => ({
+                            ...prev,
+                            [s.id]: { ...d, capacity: e.target.value },
+                          }))
+                        }
+                      />
+                    </Field>
+                    <Field label="Accessible seats">
+                      <Input
+                        type="number"
+                        min={s.accessibleAssigned}
+                        value={d.accessibleCapacity}
+                        onChange={(e) =>
+                          setCapDraft((prev) => ({
+                            ...prev,
+                            [s.id]: { ...d, accessibleCapacity: e.target.value },
+                          }))
+                        }
+                      />
+                    </Field>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5 text-[11.5px] leading-5 text-muted-foreground">
+              Accessible seats are reserved for candidates who requested them. The rest are general seats.
             </div>
           </div>
         )}
