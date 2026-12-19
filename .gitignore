@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.local
+.data/
+coverage/
+*.log
+.DS_Store
+apps/api/.data/
+.freebuff/

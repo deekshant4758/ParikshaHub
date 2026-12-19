@@ -1,0 +1,27 @@
+{
+  "name": "parikshahub",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ParikshaHub — exam operations platform for the Saptagiri State Recruitment Board (fictional demo).",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "start": "npm run start -w apps/api",
+    "test": "npm run test -w apps/api",
+    "scenario": "npm run scenario -w apps/api --",
+    "loadtest": "npm run loadtest -w apps/api --",
+    "seed": "npm run seed -w apps/api",
+    "db:generate": "npm run db:generate -w apps/api",
+    "db:migrate": "npm run db:migrate -w apps/api",
+    "compose:up": "docker compose up --build",
+    "compose:down": "docker compose down -v"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
