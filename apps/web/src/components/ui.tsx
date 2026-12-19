@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type HTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -19,11 +20,28 @@ import {
   CheckCircle2,
   ChevronDown,
   Info,
+  Layers,
   Loader2,
   X,
   XCircle,
 } from 'lucide-react';
 import { cn } from '../lib/format';
+
+/* ------------------------------- Brand -------------------------------- */
+
+export function BrandMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-white',
+        className,
+      )}
+      aria-hidden
+    >
+      <Layers className="size-[17px]" strokeWidth={2.25} />
+    </span>
+  );
+}
 
 /* ------------------------------- Button ------------------------------- */
 
@@ -31,20 +49,19 @@ type ButtonVariant = 'default' | 'secondary' | 'outline' | 'ghost' | 'destructiv
 type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  default:
-    'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 active:bg-primary/95 border border-primary/20',
-  secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/70 border border-border/70',
-  outline: 'bg-card text-foreground border border-border hover:bg-muted/70 hover:border-border',
-  ghost: 'text-foreground hover:bg-muted/80',
-  destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90 border border-destructive/20 shadow-sm',
-  link: 'text-primary underline-offset-4 hover:underline p-0 h-auto',
+  default: 'bg-primary text-primary-foreground border border-primary hover:bg-primary/90',
+  secondary: 'bg-secondary text-secondary-foreground border border-border hover:bg-secondary/70',
+  outline: 'bg-card text-foreground border border-border hover:bg-muted/70 hover:border-slate-300',
+  ghost: 'text-slate-600 hover:bg-muted hover:text-foreground border border-transparent',
+  destructive: 'bg-destructive text-destructive-foreground border border-destructive hover:bg-destructive/90',
+  link: 'text-primary hover:underline underline-offset-4 p-0 h-auto border-0',
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
   sm: 'h-8 px-3 text-xs gap-1.5 rounded-lg',
-  md: 'h-10 px-4 text-sm gap-2 rounded-xl',
-  lg: 'h-11 px-5 text-sm gap-2 rounded-xl',
-  icon: 'size-10 rounded-xl',
+  md: 'h-9 px-3.5 text-[13px] gap-1.5 rounded-lg',
+  lg: 'h-10 px-[18px] text-[13px] gap-2 rounded-lg',
+  icon: 'size-9 rounded-lg',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -65,7 +82,7 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center font-medium whitespace-nowrap transition-all duration-150 focus-ring disabled:opacity-50 disabled:pointer-events-none select-none',
+        'inline-flex select-none items-center justify-center whitespace-nowrap font-medium transition-colors duration-150 focus-ring disabled:pointer-events-none disabled:opacity-50',
         buttonVariants[variant],
         buttonSizes[size],
         className,
@@ -73,7 +90,7 @@ export function Button({
       disabled={disabled || loading}
       {...props}
     >
-      {loading && <Loader2 className="size-4 animate-spin" />}
+      {loading && <Loader2 className="size-3.5 animate-spin" />}
       {children}
     </button>
   );
@@ -81,9 +98,9 @@ export function Button({
 
 /* -------------------------------- Card -------------------------------- */
 
-export function Card({ className, children, ...rest }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
+export function Card({ className, children, ...rest }: { className?: string; children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('rounded-2xl border border-border/70 bg-card text-card-foreground shadow-sm', className)} {...rest}>
+    <div className={cn('rounded-xl border border-border bg-card text-card-foreground', className)} {...rest}>
       {children}
     </div>
   );
@@ -103,16 +120,12 @@ export function CardHeader({
   icon?: ReactNode;
 }) {
   return (
-    <div className={cn('flex items-start justify-between gap-4 px-5 pt-5 pb-3', className)}>
-      <div className="flex items-start gap-3 min-w-0">
-        {icon && (
-          <div className="size-9 rounded-xl bg-muted text-muted-foreground flex items-center justify-center shrink-0">
-            {icon}
-          </div>
-        )}
+    <div className={cn('flex items-start justify-between gap-4 px-4 pb-3 pt-4 sm:px-5', className)}>
+      <div className="flex min-w-0 items-start gap-2.5">
+        {icon && <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>}
         <div className="min-w-0">
-          <div className="font-semibold text-sm tracking-tight">{title}</div>
-          {description && <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{description}</div>}
+          <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">{title}</div>
+          {description && <div className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</div>}
         </div>
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -121,11 +134,15 @@ export function CardHeader({
 }
 
 export function CardContent({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn('px-5 pb-5', className)}>{children}</div>;
+  return <div className={cn('px-4 pb-4 sm:px-5 sm:pb-5', className)}>{children}</div>;
 }
 
 export function CardFooter({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn('px-5 py-3.5 border-t border-border/60 bg-muted/30 rounded-b-2xl flex items-center gap-3', className)}>{children}</div>;
+  return (
+    <div className={cn('flex items-center gap-3 border-t border-border bg-[#fafbfc] px-4 py-3 sm:px-5', className)}>
+      {children}
+    </div>
+  );
 }
 
 /* -------------------------------- Badge ------------------------------- */
@@ -133,12 +150,12 @@ export function CardFooter({ className, children }: { className?: string; childr
 export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'violet' | 'outline';
 
 const badgeTones: Record<BadgeTone, string> = {
-  neutral: 'bg-muted text-muted-foreground border-border/70',
+  neutral: 'bg-slate-100 text-slate-600 border-slate-200/80',
   primary: 'bg-accent text-accent-foreground border-primary/15',
-  success: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+  success: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
   warning: 'bg-amber-50 text-amber-800 border-amber-200/80',
   danger: 'bg-red-50 text-red-700 border-red-200/80',
-  violet: 'bg-violet-50 text-violet-700 border-violet-200/80',
+  violet: 'bg-violet-50 text-violet-700 border-violet-200/70',
   outline: 'bg-transparent text-muted-foreground border-border',
 };
 
@@ -156,12 +173,12 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-5 whitespace-nowrap',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4',
         badgeTones[tone],
         className,
       )}
     >
-      {dot && <span className="size-1.5 rounded-full bg-current opacity-80" />}
+      {dot && <span className="size-1.5 rounded-full bg-current opacity-75" />}
       {children}
     </span>
   );
@@ -171,7 +188,7 @@ export function Badge({
 
 export function Label({ className, children, htmlFor, hint }: { className?: string; children: ReactNode; htmlFor?: string; hint?: ReactNode }) {
   return (
-    <label htmlFor={htmlFor} className={cn('flex items-center justify-between gap-2 text-xs font-medium text-foreground/80 mb-1.5', className)}>
+    <label htmlFor={htmlFor} className={cn('mb-1.5 flex items-center justify-between gap-2 text-xs font-medium text-slate-700', className)}>
       <span>{children}</span>
       {hint && <span className="text-[11px] font-normal text-muted-foreground">{hint}</span>}
     </label>
@@ -179,23 +196,23 @@ export function Label({ className, children, htmlFor, hint }: { className?: stri
 }
 
 const fieldBase =
-  'w-full rounded-xl border border-input bg-card px-3.5 text-sm text-foreground placeholder:text-muted-foreground/70 transition-shadow focus-ring disabled:opacity-60 disabled:bg-muted/50';
+  'w-full rounded-lg border border-input bg-card px-3 text-[13px] text-foreground placeholder:text-muted-foreground/65 transition-colors focus-ring disabled:bg-muted/60 disabled:opacity-70';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(fieldBase, 'h-10', className)} {...props} />;
+  return <input className={cn(fieldBase, 'h-9', className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(fieldBase, 'py-2.5 min-h-[88px] resize-y', className)} {...props} />;
+  return <textarea className={cn(fieldBase, 'min-h-[84px] resize-y py-2', className)} {...props} />;
 }
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <div className="relative">
-      <select className={cn(fieldBase, 'h-10 appearance-none pr-9', className)} {...props}>
+      <select className={cn(fieldBase, 'h-9 appearance-none pr-8', className)} {...props}>
         {children}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
     </div>
   );
 }
@@ -217,7 +234,7 @@ export function Field({
     <div className={className}>
       {label && <Label hint={hint}>{label}</Label>}
       {children}
-      {error && <div className="text-xs text-destructive mt-1.5">{error}</div>}
+      {error && <div className="mt-1.5 text-xs text-destructive">{error}</div>}
     </div>
   );
 }
@@ -238,16 +255,20 @@ export function PageHeader({
   icon?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
-        {eyebrow && <div className="text-muted-foreground text-sm flex items-center gap-2">{eyebrow}</div>}
-        <h1 className="font-semibold text-3xl tracking-tight mt-1.5 flex items-center gap-3">
+        {eyebrow && (
+          <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-primary">
+            {eyebrow}
+          </div>
+        )}
+        <h1 className="mt-1.5 flex items-center gap-2.5 text-[26px] font-semibold leading-8 tracking-[-0.025em] text-slate-900">
           {icon}
           {title}
         </h1>
-        {description && <p className="text-muted-foreground text-sm mt-1.5 max-w-2xl">{description}</p>}
+        {description && <p className="mt-1 max-w-2xl text-[13px] leading-5 text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -267,22 +288,25 @@ export function StatCard({
   tone?: 'default' | 'primary' | 'success' | 'warning' | 'danger';
   footer?: ReactNode;
 }) {
-  const toneClass: Record<string, string> = {
-    default: 'bg-muted text-muted-foreground',
-    primary: 'bg-accent text-accent-foreground',
-    success: 'bg-emerald-50 text-emerald-700',
-    warning: 'bg-amber-50 text-amber-700',
-    danger: 'bg-red-50 text-red-700',
+  const dotTone: Record<string, string> = {
+    default: 'bg-slate-300',
+    primary: 'bg-primary',
+    success: 'bg-emerald-500',
+    warning: 'bg-amber-500',
+    danger: 'bg-destructive',
   };
   return (
-    <Card className="rounded-2xl shadow-none hover:shadow-soft transition-shadow duration-200">
-      <CardContent className="p-5">
-        <div className="flex justify-between items-start gap-3">
-          <div className="text-muted-foreground text-sm">{label}</div>
-          {icon && <div className={cn('rounded-lg p-2', toneClass[tone])}>{icon}</div>}
+    <Card>
+      <CardContent className="p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            {tone !== 'default' && <span className={cn('size-1.5 rounded-full', dotTone[tone])} />}
+            {label}
+          </div>
+          {icon && <span className="text-slate-400 [&>svg]:size-4">{icon}</span>}
         </div>
-        <div className="font-semibold text-2xl tracking-tight mt-3 tabular">{value}</div>
-        {hint && <div className="text-xs text-muted-foreground mt-2 flex items-center gap-1.5">{hint}</div>}
+        <div className="mt-2 text-[26px] font-semibold leading-8 tracking-[-0.03em] text-slate-900 tabular">{value}</div>
+        {hint && <div className="mt-1.5 text-[11.5px] leading-4 text-muted-foreground">{hint}</div>}
         {footer}
       </CardContent>
     </Card>
@@ -303,20 +327,20 @@ export function Tabs({
   className?: string;
 }) {
   return (
-    <div className={cn('inline-flex items-center gap-1 rounded-xl bg-muted/70 p-1 border border-border/60', className)}>
+    <div className={cn('inline-flex items-center gap-0.5 rounded-lg border border-border bg-[#f3f5f8] p-0.5', className)}>
       {tabs.map((t) => (
         <button
           key={t.value}
           type="button"
           onClick={() => onChange(t.value)}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-ring',
-            value === t.value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-ring',
+            value === t.value ? 'border border-border bg-card text-foreground shadow-soft' : 'border border-transparent text-muted-foreground hover:text-foreground',
           )}
         >
           {t.label}
           {t.count !== undefined && (
-            <span className={cn('rounded-md px-1.5 py-0.5 text-[10px] tabular', value === t.value ? 'bg-muted text-foreground' : 'bg-card/70 text-muted-foreground')}>
+            <span className={cn('rounded px-1 text-[10px] leading-4 tabular', value === t.value ? 'bg-muted text-slate-600' : 'text-muted-foreground')}>
               {t.count}
             </span>
           )}
@@ -349,7 +373,7 @@ export function Progress({
     danger: 'bg-destructive',
   };
   return (
-    <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-muted', className)}>
+    <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-slate-100', className)}>
       <div className={cn('h-full rounded-full transition-[width] duration-500', tones[tone], barClassName)} style={{ width: `${p}%` }} />
     </div>
   );
@@ -363,8 +387,8 @@ export function Spinner({ className }: { className?: string }) {
 
 export function LoadingBlock({ label = 'Loading…', className }: { label?: string; className?: string }) {
   return (
-    <div className={cn('flex items-center justify-center gap-2.5 py-12 text-sm text-muted-foreground', className)}>
-      <Spinner />
+    <div className={cn('flex items-center justify-center gap-2.5 py-12 text-[13px] text-muted-foreground', className)}>
+      <Spinner className="size-4" />
       {label}
     </div>
   );
@@ -384,10 +408,10 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center text-center py-12 px-6', className)}>
-      {icon && <div className="size-11 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mb-3">{icon}</div>}
-      <div className="font-medium text-sm">{title}</div>
-      {description && <div className="text-xs text-muted-foreground mt-1 max-w-sm leading-relaxed">{description}</div>}
+    <div className={cn('flex flex-col items-center justify-center px-6 py-10 text-center', className)}>
+      {icon && <div className="mb-3 flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground [&>svg]:size-4">{icon}</div>}
+      <div className="text-[13px] font-medium text-foreground">{title}</div>
+      {description && <div className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">{description}</div>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -398,7 +422,7 @@ export function ErrorState({ error, onRetry, className }: { error: unknown; onRe
   return (
     <EmptyState
       className={className}
-      icon={<AlertTriangle className="size-5" />}
+      icon={<AlertTriangle />}
       title="Could not load this view"
       description={message}
       action={
@@ -413,7 +437,7 @@ export function ErrorState({ error, onRetry, className }: { error: unknown; onRe
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-lg bg-muted', className)} />;
+  return <div className={cn('animate-pulse rounded-lg bg-slate-100', className)} />;
 }
 
 /* ------------------------------- Overlays ----------------------------- */
@@ -464,34 +488,34 @@ export function Modal({
   const widths = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      <div className="absolute inset-0 bg-foreground/35 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade-in bg-slate-900/30" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'relative z-10 w-full rounded-2xl border border-border bg-card shadow-lift animate-fade-up max-h-[90vh] flex flex-col',
+          'relative z-10 flex max-h-[90vh] w-full animate-fade-up flex-col rounded-xl border border-border bg-card shadow-lift',
           widths[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-border/60">
+        <div className="flex items-start justify-between gap-4 border-b border-border px-5 pb-4 pt-4">
           <div className="min-w-0">
-            <div id={titleId} className="font-semibold text-lg tracking-tight">
+            <div id={titleId} className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
               {title}
             </div>
-            {description && <div className="text-sm text-muted-foreground mt-1 leading-relaxed">{description}</div>}
+            {description && <div className="mt-1 text-xs leading-5 text-muted-foreground">{description}</div>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-ring -mr-1 -mt-0.5"
+            className="-mr-1 -mt-0.5 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-ring"
           >
             <X className="size-4" />
           </button>
         </div>
-        <div className="px-6 py-5 overflow-y-auto scrollbar-thin">{children}</div>
-        {footer && <div className="px-6 py-4 border-t border-border/60 bg-muted/30 rounded-b-2xl flex flex-wrap items-center justify-end gap-2.5">{footer}</div>}
+        <div className="scrollbar-thin overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-xl border-t border-border bg-[#fafbfc] px-5 py-3.5">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -520,28 +544,28 @@ export function Drawer({
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-foreground/30 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade-in bg-slate-900/25" onClick={onClose} />
       <aside
         role="dialog"
         aria-modal="true"
-        className={cn('relative z-10 h-full w-full bg-card border-l border-border shadow-lift flex flex-col animate-slide-in', width)}
+        className={cn('relative z-10 flex h-full w-full animate-slide-in flex-col border-l border-border bg-card shadow-lift', width)}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-border/70">
+        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <div className="font-semibold text-lg tracking-tight">{title}</div>
-            {description && <div className="text-sm text-muted-foreground mt-1">{description}</div>}
+            <div className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">{title}</div>
+            {description && <div className="mt-0.5 text-xs text-muted-foreground">{description}</div>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-ring"
+            className="-mr-1 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-ring"
           >
             <X className="size-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto scrollbar-thin px-6 py-5">{children}</div>
-        {footer && <div className="px-6 py-4 border-t border-border/70 bg-muted/30 flex flex-wrap items-center gap-2.5">{footer}</div>}
+        <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <div className="flex flex-wrap items-center gap-2 border-t border-border bg-[#fafbfc] px-5 py-3.5">{footer}</div>}
       </aside>
     </div>,
     document.body,
@@ -591,28 +615,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       {createPortal(
-        <div className="fixed z-[70] bottom-5 right-5 flex flex-col gap-2.5 w-[min(22rem,calc(100vw-2.5rem))] pointer-events-none">
+        <div className="pointer-events-none fixed bottom-5 right-5 z-[70] flex w-[min(22rem,calc(100vw-2.5rem))] flex-col gap-2">
           {toasts.map((t) => (
             <div
               key={t.id}
               className={cn(
-                'pointer-events-auto rounded-2xl border bg-card shadow-lift px-4 py-3.5 flex items-start gap-3 animate-fade-up',
+                'pointer-events-auto flex animate-fade-up items-start gap-2.5 rounded-xl border bg-card px-3.5 py-3 shadow-lift',
                 t.tone === 'success' && 'border-emerald-200',
                 t.tone === 'error' && 'border-red-200',
                 t.tone === 'info' && 'border-border',
               )}
             >
-              {t.tone === 'success' && <CheckCircle2 className="size-4 text-emerald-600 mt-0.5 shrink-0" />}
-              {t.tone === 'error' && <XCircle className="size-4 text-destructive mt-0.5 shrink-0" />}
-              {t.tone === 'info' && <Info className="size-4 text-primary mt-0.5 shrink-0" />}
+              {t.tone === 'success' && <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />}
+              {t.tone === 'error' && <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />}
+              {t.tone === 'info' && <Info className="mt-0.5 size-4 shrink-0 text-primary" />}
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium leading-snug">{t.title}</div>
-                {t.description && <div className="text-xs text-muted-foreground mt-1 leading-relaxed break-words">{t.description}</div>}
+                <div className="text-[13px] font-medium leading-snug text-foreground">{t.title}</div>
+                {t.description && <div className="mt-0.5 break-words text-xs leading-5 text-muted-foreground">{t.description}</div>}
               </div>
               <button
                 type="button"
                 aria-label="Dismiss"
-                className="text-muted-foreground hover:text-foreground -mr-1 -mt-0.5 p-0.5"
+                className="-mr-1 -mt-0.5 rounded p-0.5 text-muted-foreground hover:text-foreground"
                 onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
               >
                 <X className="size-3.5" />
@@ -636,8 +660,8 @@ export function useToast() {
 
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className="w-full overflow-x-auto scrollbar-thin">
-      <table className={cn('w-full text-sm border-collapse', className)}>{children}</table>
+    <div className="scrollbar-thin w-full overflow-x-auto">
+      <table className={cn('w-full border-collapse text-[12.5px] [&_tbody_tr:last-child_td]:border-b-0', className)}>{children}</table>
     </div>
   );
 }
@@ -646,7 +670,7 @@ export function Th({ children, className, align = 'left' }: { children?: ReactNo
   return (
     <th
       className={cn(
-        'text-[11px] font-medium uppercase tracking-wider text-muted-foreground px-4 py-3 border-b border-border/70 whitespace-nowrap bg-muted/30',
+        'whitespace-nowrap border-b border-border bg-[#f8fafc] px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground',
         align === 'right' && 'text-right',
         align === 'center' && 'text-center',
         align === 'left' && 'text-left',
@@ -663,7 +687,7 @@ export function Td({ children, className, align = 'left', colSpan }: { children?
     <td
       colSpan={colSpan}
       className={cn(
-        'px-4 py-3 border-b border-border/50 align-middle',
+        'border-b border-border/70 px-4 py-3 align-middle text-slate-700',
         align === 'right' && 'text-right',
         align === 'center' && 'text-center',
         className,
@@ -684,18 +708,18 @@ export function Avatar({ name, className }: { name: string; className?: string }
     .map((s) => s[0]?.toUpperCase())
     .join('');
   return (
-    <div className={cn('size-9 rounded-full bg-accent text-accent-foreground text-xs font-semibold flex items-center justify-center shrink-0', className)}>
+    <div className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-accent-foreground', className)}>
       {initials || 'PH'}
     </div>
   );
 }
 
 export function Separator({ className }: { className?: string }) {
-  return <div className={cn('h-px w-full bg-border/70', className)} />;
+  return <div className={cn('h-px w-full bg-border', className)} />;
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="font-mono rounded-md bg-muted text-[10px] text-muted-foreground border border-border px-1.5 py-0.5">{children}</kbd>;
+  return <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{children}</kbd>;
 }
 
 export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
@@ -712,9 +736,10 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
           /* clipboard may be unavailable */
         }
       }}
-      className="text-[11px] text-muted-foreground hover:text-foreground transition-colors focus-ring rounded"
+      className="rounded text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-ring"
     >
       {copied ? 'Copied' : label}
     </button>
   );
 }
+

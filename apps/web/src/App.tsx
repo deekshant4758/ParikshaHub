@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Compass, Layers } from 'lucide-react';
 import { AuthProvider } from './lib/auth';
-import { ToastProvider, Button } from './components/ui';
+import { BrandMark, Button, ToastProvider } from './components/ui';
 import StaffLayout from './components/StaffLayout';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
@@ -17,8 +16,6 @@ import Objections from './pages/Objections';
 import Results from './pages/Results';
 import Notifications from './pages/Notifications';
 import Departments from './pages/Departments';
-import EventLog from './pages/EventLog';
-import Engineering from './pages/Engineering';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -30,31 +27,25 @@ function ScrollToTop() {
 
 function NotFound() {
   return (
-    <div className="min-h-screen bg-background text-foreground flex items-center justify-center px-5">
+    <div className="flex min-h-screen items-center justify-center bg-background px-5 text-foreground">
       <div className="max-w-md text-center">
-        <div className="mx-auto size-14 rounded-2xl bg-accent text-accent-foreground flex items-center justify-center">
-          <Compass className="size-7" />
+        <div className="mx-auto flex size-11 items-center justify-center">
+          <BrandMark className="size-11" />
         </div>
-        <div className="font-mono text-xs tracking-widest uppercase text-muted-foreground mt-6">404 · page not found</div>
-        <h1 className="font-semibold text-3xl tracking-tight mt-2">This page is not on the ledger.</h1>
-        <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
-          The link may be mistyped, or the page may have moved. From here you can head back to the board home page, sign in as staff, or check a candidate application.
+        <div className="mt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">404 · Page not found</div>
+        <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.03em] text-slate-900">This page is not part of the cycle.</h1>
+        <p className="mt-2.5 text-[13px] leading-5 text-muted-foreground">
+          The link may be mistyped, or the page may have moved. Head back to the board home page, sign in as staff, or check a candidate application.
         </p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           <Link to="/">
-            <Button className="rounded-xl">
-              <Layers className="size-4" /> Board home
-            </Button>
+            <Button>Board home</Button>
           </Link>
           <Link to="/login">
-            <Button variant="outline" className="rounded-xl">
-              Staff sign in
-            </Button>
+            <Button variant="outline">Staff sign in</Button>
           </Link>
           <Link to="/portal">
-            <Button variant="outline" className="rounded-xl">
-              Candidate portal
-            </Button>
+            <Button variant="ghost">Candidate portal</Button>
           </Link>
         </div>
       </div>
@@ -84,8 +75,6 @@ export default function App() {
             <Route path="results" element={<Results />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="departments" element={<Departments />} />
-            <Route path="event-log" element={<EventLog />} />
-            <Route path="engineering" element={<Engineering />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

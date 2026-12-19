@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -6,7 +7,6 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock3,
-  FileCheck2,
   Gauge,
   Hash,
   History,
@@ -21,10 +21,11 @@ import {
   Timer,
   Trophy,
   Wrench,
+  X,
 } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { can, useAuth } from '../lib/auth';
-import { cn, fmtDateTime, fmtNumber, shortId, statusTone, timeAgo, titleCase, toLocalInputValue } from '../lib/format';
+import { cn, fmtDateTime, fmtNumber, statusTone, timeAgo, titleCase, toLocalInputValue } from '../lib/format';
 import { AppPage } from '../components/StaffLayout';
 import {
   Badge,
@@ -90,10 +91,10 @@ const PAGE = 50;
 
 const PIPELINE = [
   { step: '1', title: 'Sheets scored', body: 'Every scorable sheet is scored against its shift’s final answer key.' },
-  { step: '2', title: 'Keys final', body: 'Every shift with sheets has a final key version; revisions create a new version.' },
+  { step: '2', title: 'Keys final', body: 'Every shift with sheets has a final key version.' },
   { step: '3', title: 'Normalised', body: 'All scores are normalised with the latest cross-shift normalisation version.' },
   { step: '4', title: 'Gate open', body: 'The publication gate re-checks all conditions inside the publish transaction.' },
-  { step: '5', title: 'Snapshot published', body: 'A merit snapshot is written once and served identically to every candidate.' },
+  { step: '5', title: 'Snapshot live', body: 'A merit snapshot is written once and served identically to every candidate.' },
 ];
 
 export default function Results() {
@@ -253,184 +254,261 @@ export default function Results() {
 
   const scheduled = revisions.find((r) => r.status === 'scheduled') ?? null;
   const currentPublished = revisions.find((r) => r.status === 'published') ?? null;
+  const liveHash =
+    currentPublished && typeof currentPublished.summary?.meritHash === 'string'
+      ? (currentPublished.summary.meritHash as string)
+      : null;
+  const liveCount = currentPublished
+    ? Number((currentPublished.summary as { count?: number })?.count ?? stats?.latestEntryCount ?? 0)
+    : 0;
 
   return (
     <AppPage>
       <PageHeader
         eyebrow={
           <>
-            <Trophy className="size-4" /> Result day
+            <Trophy className="size-3.5" /> Result day
           </>
         }
         title="Results & merit list"
-        description="A revision is scheduled for an announced minute and published as one immutable snapshot. Every candidate sees the same ranking, with corrections explained."
+        description="Schedule, review and publish the merit list. Every published revision stays on record with its snapshot."
         actions={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={() => void load(true)} loading={refreshing}>
-              <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} /> Refresh
+            <Button variant="outline" onClick={() => void load(true)} disabled={refreshing}>
+              <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} /> Refresh
             </Button>
-            <Button variant="outline" className="rounded-xl" onClick={() => void publishDue()} loading={busy === 'due'} disabled={!canOps || busy !== null} title={!canOps ? 'Requires admin or controller' : undefined}>
-              <Timer className="size-4" /> Publish due
+            <Button variant="outline" onClick={() => void publishDue()} loading={busy === 'due'} disabled={!canOps || busy !== null} title={!canOps ? 'Requires admin or controller' : undefined}>
+              <Timer className="size-3.5" /> Publish due
             </Button>
-            <Button className="rounded-xl" onClick={() => setScheduleOpen(true)} disabled={!canOps || Boolean(scheduled)} title={!canOps ? 'Requires admin or controller' : scheduled ? 'A revision is already scheduled' : undefined}>
-              <CalendarClock className="size-4" /> Schedule revision
+            <Button onClick={() => setScheduleOpen(true)} disabled={!canOps || Boolean(scheduled)} title={!canOps ? 'Requires admin or controller' : scheduled ? 'A revision is already scheduled' : undefined}>
+              <CalendarClock className="size-3.5" /> Schedule revision
             </Button>
           </>
         }
       />
 
       {!canOps && (
-        <div className="mt-5 rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-xs text-muted-foreground flex items-center gap-2">
-          <Lock className="size-4 shrink-0" /> Scheduling, publishing and rebuilding require admin or controller. You can inspect the gate, revisions and merit snapshots.
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-[#fafbfc] px-4 py-2.5 text-xs text-muted-foreground">
+          <Lock className="size-3.5 shrink-0" /> You have read-only access to results. Scheduling, publishing and rebuilding require admin or controller.
         </div>
       )}
 
       {error && revisions.length === 0 ? (
-        <Card className="mt-6 rounded-2xl">
+        <Card className="mt-5">
           <ErrorState error={error} onRetry={() => void load()} />
         </Card>
       ) : loading && revisions.length === 0 ? (
-        <div className="mt-6 space-y-5">
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-5 space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-32 rounded-2xl" />
+              <Skeleton key={i} className="h-[112px] rounded-xl" />
             ))}
           </div>
-          <div className="grid gap-4 lg:grid-cols-[1fr_.8fr]">
-            <Skeleton className="h-80 rounded-2xl" />
-            <Skeleton className="h-80 rounded-2xl" />
+          <div className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
+            <Skeleton className="h-[320px] rounded-xl" />
+            <Skeleton className="h-[320px] rounded-xl" />
           </div>
+          <Skeleton className="h-[280px] rounded-xl" />
         </div>
       ) : (
         <>
-          <div className="mt-6 grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="Live revision"
               value={currentPublished ? `v${currentPublished.revisionNo}` : '—'}
-              icon={<Rocket className="size-4" />}
+              icon={<Rocket />}
               tone={currentPublished ? 'success' : 'default'}
               hint={currentPublished ? `Published ${fmtDateTime(currentPublished.publishedAt)}` : 'No result published yet'}
             />
             <StatCard
               label="Scheduled"
               value={scheduled ? `v${scheduled.revisionNo}` : 'None'}
-              icon={<CalendarClock className="size-4" />}
+              icon={<CalendarClock />}
               tone={scheduled ? 'warning' : 'default'}
               hint={scheduled ? `Announced for ${fmtDateTime(scheduled.announcedAt)}` : 'No revision waiting for its minute'}
             />
             <StatCard
               label="Merit entries"
               value={stats ? fmtNumber(stats.latestEntryCount) : '—'}
-              icon={<ListOrdered className="size-4" />}
+              icon={<ListOrdered />}
               tone="primary"
-              hint={stats?.latest ? `Latest v${stats.latest.revisionNo} · ${titleCase(stats.latest.status)}` : 'Snapshot entries appear after publishing'}
+              hint={stats?.latest ? `Latest v${stats.latest.revisionNo} · ${titleCase(stats.latest.status)}` : 'Entries appear after publishing'}
             />
             <StatCard
               label="All revisions"
               value={stats ? fmtNumber(stats.total) : '—'}
-              icon={<History className="size-4" />}
-              hint={`${fmtNumber(stats?.published ?? 0)} published in history · superseded snapshots stay immutable`}
+              icon={<History />}
+              hint={`${fmtNumber(stats?.published ?? 0)} published · superseded snapshots stay on record`}
             />
           </div>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-[1.05fr_.95fr] items-start">
+          <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-[1.15fr_.85fr]">
             {/* gate */}
-            <Card className={cn('rounded-2xl', gate?.ok ? 'border-emerald-200/80' : gate ? 'border-amber-200/80' : undefined)}>
+            <Card className={cn('flex flex-col', gate?.ok ? 'border-emerald-200' : gate ? 'border-amber-200' : undefined)}>
               <CardHeader
-                icon={<Gauge className="size-4" />}
                 title="Publication gate"
-                description="Checked continuously here and re-evaluated inside the publish transaction. A blocked gate cannot release a snapshot."
+                description="All conditions must pass before any result snapshot is released."
                 action={
                   gate ? (
                     <Badge tone={gate.ok ? 'success' : 'warning'} dot>
-                      {gate.ok ? 'Open' : `${gate.blockers.length} blocker(s)`}
+                      {gate.ok ? 'Open' : `${gate.blockers.length} blocker${gate.blockers.length === 1 ? '' : 's'}`}
                     </Badge>
                   ) : (
                     <Badge tone="neutral">Unavailable</Badge>
                   )
                 }
               />
-              <CardContent className="pt-0">
+              <CardContent className="flex-1">
                 {!gate ? (
-                  <div className="rounded-xl border border-border/70 bg-muted/25 px-3.5 py-3 text-xs text-muted-foreground">
+                  <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3 text-xs leading-5 text-muted-foreground">
                     The gate is available to admin and controller roles.
                   </div>
                 ) : gate.ok ? (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-4 flex items-start gap-3">
-                    <div className="size-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                      <ShieldCheck className="size-4" />
-                    </div>
+                  <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3.5">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                      <ShieldCheck className="size-3.5" />
+                    </span>
                     <div>
-                      <div className="text-sm font-medium text-emerald-900">All publication conditions are met</div>
-                      <div className="text-xs text-emerald-800/80 mt-1 leading-relaxed">
-                        Keys are final, every scorable sheet is scored, and scores are normalised with the latest version. A scheduled or new revision can now be published.
+                      <div className="text-[13px] font-semibold text-emerald-900">All publication conditions are met</div>
+                      <div className="mt-0.5 text-xs leading-5 text-emerald-800/80">
+                        Keys are final, every scorable sheet is scored, and scores are normalised with the latest version. A scheduled or new revision can be published.
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3.5 flex items-start gap-3">
-                      <ShieldAlert className="size-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="space-y-2.5">
+                    <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3">
+                      <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-700" />
                       <div>
-                        <div className="text-sm font-medium text-amber-900">Publishing is blocked</div>
-                        <div className="text-xs text-amber-800/80 mt-0.5 leading-relaxed">Resolve every blocker below in Scanning & scoring, then refresh.</div>
+                        <div className="text-[13px] font-semibold text-amber-900">Publishing is blocked</div>
+                        <div className="mt-0.5 text-xs leading-5 text-amber-800/80">Resolve every blocker in Scanning &amp; scoring, then refresh.</div>
                       </div>
                     </div>
-                    <ul className="space-y-2">
+                    <ul className="space-y-1.5">
                       {gate.blockers.map((b, i) => (
-                        <li key={i} className="rounded-xl border border-border/70 bg-background/60 px-3.5 py-2.5 text-xs flex items-start gap-2.5">
-                          <span className="size-5 rounded-md bg-amber-100 text-amber-800 font-mono text-[10px] flex items-center justify-center shrink-0">{i + 1}</span>
-                          <span className="leading-relaxed">{b}</span>
+                        <li key={i} className="flex items-start gap-2.5 rounded-lg border border-border bg-white px-3.5 py-2.5 text-xs leading-5 text-slate-700">
+                          <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded bg-amber-100 font-mono text-[10px] font-medium text-amber-800">
+                            {i + 1}
+                          </span>
+                          <span>{b}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-                <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2">
-                  {PIPELINE.map((p) => (
-                    <div key={p.step} className={cn('rounded-xl border p-2.5', gate?.ok ? 'border-emerald-200/70 bg-emerald-50/40' : 'border-border/70 bg-muted/20')}>
-                      <div className={cn('size-5 rounded-md text-[10px] font-mono flex items-center justify-center', gate?.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-muted text-muted-foreground')}>
-                        {p.step}
-                      </div>
-                      <div className="text-[11px] font-medium mt-1.5 leading-tight">{p.title}</div>
-                    </div>
-                  ))}
+
+                <div className="mt-4">
+                  <div className="mb-2 text-[11px] font-medium text-muted-foreground">Release checks</div>
+                  <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                    {PIPELINE.map((p) => (
+                      <li
+                        key={p.step}
+                        title={p.body}
+                        className={cn(
+                          'rounded-lg border px-2.5 py-2',
+                          gate?.ok ? 'border-emerald-200/80 bg-emerald-50/40' : 'border-border bg-[#fafbfc]',
+                        )}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          {gate?.ok ? (
+                            <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600" />
+                          ) : (
+                            <span className="flex size-4 shrink-0 items-center justify-center rounded bg-slate-200/70 font-mono text-[9.5px] font-medium text-slate-600">
+                              {p.step}
+                            </span>
+                          )}
+                          <span className="text-[11px] font-medium leading-tight text-slate-700">{p.title}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               </CardContent>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-border bg-[#fafbfc] px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
+                <span>Re-checked inside the publish transaction.</span>
+                {gate && !gate.ok && (
+                  <Link to="/app/scoring" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                    Open Scanning &amp; scoring <ArrowRight className="size-3" />
+                  </Link>
+                )}
+              </div>
             </Card>
 
-            {/* how publishing works */}
-            <Card className="rounded-2xl">
-              <CardHeader icon={<Rocket className="size-4" />} title="How a release works" description="Predictable, atomic and explainable for every candidate." />
-              <CardContent className="pt-0 space-y-3">
-                {[
-                  { icon: <CalendarClock className="size-4" />, title: 'Schedule for an announced minute', body: 'A revision records its announced time and reason. It becomes the next revision number and supersedes the live snapshot only when published.' },
-                  { icon: <FileCheck2 className="size-4" />, title: 'One atomic snapshot', body: 'Ranks, raw marks, normalised marks and per-candidate mark changes are written together in a single transaction with a merit hash.' },
-                  { icon: <Wrench className="size-4" />, title: 'Later corrections, new revision', body: 'Never mutate a published snapshot. Revise the key or schedule a fresh revision; the previous snapshot remains as immutable history.' },
-                  { icon: <ShieldCheck className="size-4" />, title: 'Rebuild from evidence', body: 'The current published revision can be rebuilt from primary evidence (sheets, keys, normalisation) and must reproduce the same merit hash.' },
-                ].map((s) => (
-                  <div key={s.title} className="flex gap-3">
-                    <div className="size-8 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0">{s.icon}</div>
-                    <div>
-                      <div className="text-xs font-medium">{s.title}</div>
-                      <div className="text-[11px] text-muted-foreground leading-relaxed mt-0.5">{s.body}</div>
+            {/* live snapshot */}
+            <Card className="flex flex-col">
+              <CardHeader
+                title="Live snapshot"
+                description="The exact ranking candidates see in the result portal."
+                action={currentPublished ? <Badge tone="success" dot>Live</Badge> : <Badge tone="neutral">Not published</Badge>}
+              />
+              <CardContent className="flex-1">
+                {currentPublished ? (
+                  <div className="space-y-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-mono text-[24px] font-semibold leading-7 tracking-[-0.03em] text-slate-900">v{currentPublished.revisionNo}</div>
+                        <div className="mt-1 text-xs leading-5 text-slate-600">{currentPublished.reason || 'No reason recorded'}</div>
+                      </div>
+                      <Button variant="outline" size="sm" className="shrink-0" onClick={() => openEntries(currentPublished)}>
+                        <ListOrdered className="size-3.5" /> Merit list
+                      </Button>
                     </div>
+                    <dl className="grid grid-cols-2 gap-2.5">
+                      <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5">
+                        <dt className="text-[11px] text-muted-foreground">Candidates ranked</dt>
+                        <dd className="mt-0.5 text-[20px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(liveCount)}</dd>
+                      </div>
+                      <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5">
+                        <dt className="text-[11px] text-muted-foreground">Published</dt>
+                        <dd className="mt-1 text-[12.5px] font-medium text-slate-800">{fmtDateTime(currentPublished.publishedAt)}</dd>
+                        <dd className="mt-0.5 text-[10.5px] text-muted-foreground">{timeAgo(currentPublished.publishedAt)}</dd>
+                      </div>
+                    </dl>
+                    {liveHash && (
+                      <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5">
+                        <div className="min-w-0">
+                          <div className="text-[11px] text-muted-foreground">Merit hash</div>
+                          <div className="truncate font-mono text-[11px] text-slate-700" title={liveHash}>
+                            {liveHash.slice(0, 28)}…
+                          </div>
+                        </div>
+                        <CopyButton text={liveHash} label="Copy hash" />
+                      </div>
+                    )}
                   </div>
-                ))}
+                ) : (
+                  <EmptyState
+                    icon={<Trophy />}
+                    title="No result published yet"
+                    description="Once the gate is open, schedule a revision for an announced minute to release results."
+                    className="py-6"
+                  />
+                )}
               </CardContent>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t border-border bg-[#fafbfc] px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
+                <span>Older snapshots stay available as immutable history.</span>
+                {currentPublished && canOps && (
+                  <button
+                    type="button"
+                    onClick={() => setRebuildTarget(currentPublished)}
+                    disabled={busy !== null}
+                    className="inline-flex items-center gap-1 rounded font-medium text-primary hover:underline focus-ring disabled:opacity-50"
+                  >
+                    <Wrench className="size-3" /> Rebuild from evidence
+                  </button>
+                )}
+              </div>
             </Card>
           </div>
 
           {/* revisions */}
-          <Card className="mt-6 rounded-2xl overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-border/60 flex flex-wrap items-center justify-between gap-3">
+          <Card className="mt-4 overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
               <div>
-                <h2 className="font-semibold text-base tracking-tight flex items-center gap-2">
-                  <History className="size-4 text-muted-foreground" /> Result revisions
-                </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Newest first. Published snapshots are never edited in place.</p>
+                <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Result revisions</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">Newest first. Published snapshots are never edited in place.</div>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {scheduled && (
                   <Badge tone="warning" dot>
                     v{scheduled.revisionNo} scheduled · {timeAgo(scheduled.announcedAt)}
@@ -446,12 +524,12 @@ export default function Results() {
 
             {revisions.length === 0 ? (
               <EmptyState
-                icon={<Trophy className="size-5" />}
+                icon={<Trophy />}
                 title="No result revisions yet"
                 description="Once scoring is complete and the publication gate is open, schedule a revision for an announced minute to release results."
                 action={
                   canOps ? (
-                    <Button size="sm" className="rounded-lg" onClick={() => setScheduleOpen(true)}>
+                    <Button size="sm" onClick={() => setScheduleOpen(true)}>
                       <CalendarClock className="size-3.5" /> Schedule first revision
                     </Button>
                   ) : undefined
@@ -475,71 +553,79 @@ export default function Results() {
                     const hash = typeof rev.summary?.meritHash === 'string' ? (rev.summary.meritHash as string) : null;
                     const isFuture = new Date(rev.announcedAt).getTime() > Date.now();
                     return (
-                      <tr key={rev.id} className={cn('align-top hover:bg-muted/20 transition-colors', rev.status === 'published' && 'bg-emerald-50/20')}>
+                      <tr key={rev.id} className="align-top transition-colors hover:bg-[#f8fafc]">
                         <Td>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-semibold text-base">v{rev.revisionNo}</span>
-                            {rev.supersedesRevisionNo != null && <span className="text-[10px] text-muted-foreground">supersedes v{rev.supersedesRevisionNo}</span>}
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="font-mono text-[13px] font-semibold text-slate-900">v{rev.revisionNo}</span>
+                            {rev.supersedesRevisionNo != null && (
+                              <span className="text-[10.5px] text-muted-foreground">supersedes v{rev.supersedesRevisionNo}</span>
+                            )}
                           </div>
-                          <div className="text-[10px] text-muted-foreground mt-0.5">by {rev.createdBy}</div>
+                          <div className="mt-0.5 text-[10.5px] text-muted-foreground">by {rev.createdBy}</div>
                         </Td>
                         <Td>
                           <Badge tone={rev.status === 'published' ? 'success' : rev.status === 'scheduled' ? 'warning' : 'neutral'} dot>
                             {titleCase(rev.status)}
                           </Badge>
                           {rev.status === 'scheduled' && isFuture && (
-                            <div className="text-[10px] text-muted-foreground mt-1 inline-flex items-center gap-1">
+                            <div className="mt-1 inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">
                               <Clock3 className="size-3" /> opens {fmtDateTime(rev.announcedAt)}
                             </div>
                           )}
                         </Td>
-                        <Td>
-                          <div className="text-xs">
+                        <Td className="whitespace-nowrap">
+                          <div className="text-[11.5px] text-slate-700">
                             <span className="text-muted-foreground">Announced </span>
                             {fmtDateTime(rev.announcedAt)}
                           </div>
                           {rev.publishedAt && (
-                            <div className="text-xs mt-0.5">
+                            <div className="mt-0.5 text-[11.5px] text-slate-700">
                               <span className="text-muted-foreground">Published </span>
                               {fmtDateTime(rev.publishedAt)}
                             </div>
                           )}
-                          {rev.status === 'superseded' && <div className="text-[10px] text-muted-foreground mt-0.5">immutable history</div>}
                         </Td>
-                        <Td className="max-w-[16rem]">
-                          <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2" title={rev.reason}>
+                        <Td className="max-w-[17rem]">
+                          <p className="line-clamp-2 text-[11.5px] leading-5 text-slate-600" title={rev.reason}>
                             {rev.reason || '—'}
                           </p>
                           {hash && (
-                            <div className="mt-1 inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                              <Hash className="size-3" /> <span className="font-mono">{hash.slice(0, 12)}…</span>
-                              <CopyButton text={hash} label="Copy hash" />
+                            <div className="mt-1 inline-flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                              <Hash className="size-3" />
+                              <span className="font-mono" title={hash}>
+                                {hash.slice(0, 12)}…
+                              </span>
+                              <CopyButton text={hash} label="Copy" />
                             </div>
                           )}
                         </Td>
                         <Td align="right" className="tabular">
-                          {rev.status === 'scheduled' ? <span className="text-muted-foreground text-xs">—</span> : <span className="font-medium">{fmtNumber(total)}</span>}
+                          {rev.status === 'scheduled' ? (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          ) : (
+                            <span className="text-[12.5px] font-medium text-slate-800">{fmtNumber(total)}</span>
+                          )}
                         </Td>
                         <Td align="right">
-                          <div className="flex flex-col items-end gap-1.5">
+                          <div className="flex flex-col items-end gap-1">
                             <div className="flex flex-wrap justify-end gap-1.5">
                               {rev.status !== 'scheduled' && (
-                                <Button size="sm" variant="outline" className="rounded-lg h-7 text-[11px]" onClick={() => openEntries(rev)}>
+                                <Button size="sm" variant="outline" onClick={() => openEntries(rev)}>
                                   <ListOrdered className="size-3.5" /> Merit list
                                 </Button>
                               )}
                               {rev.status === 'scheduled' && canOps && (
-                                <Button size="sm" className="rounded-lg h-7 text-[11px]" onClick={() => setPublishTarget(rev)} disabled={busy !== null}>
+                                <Button size="sm" onClick={() => setPublishTarget(rev)} disabled={busy !== null}>
                                   <Rocket className="size-3.5" /> Publish
                                 </Button>
                               )}
                               {rev.status === 'published' && canOps && (
-                                <Button size="sm" variant="outline" className="rounded-lg h-7 text-[11px]" onClick={() => setRebuildTarget(rev)} disabled={busy !== null}>
+                                <Button size="sm" variant="outline" onClick={() => setRebuildTarget(rev)} disabled={busy !== null}>
                                   <Wrench className="size-3.5" /> Rebuild
                                 </Button>
                               )}
                             </div>
-                            {rev.status === 'superseded' && <span className="text-[10px] text-muted-foreground">Read-only history</span>}
+                            {rev.status === 'superseded' && <span className="text-[10.5px] text-muted-foreground">Read-only history</span>}
                           </div>
                         </Td>
                       </tr>
@@ -548,10 +634,10 @@ export default function Results() {
                 </tbody>
               </Table>
             )}
-            <div className="px-5 py-3 border-t border-border/60 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-[#fafbfc] px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
               <span>{fmtNumber(revisions.length)} revision(s)</span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-primary" /> Results only ever read the published snapshot
+                <ShieldCheck className="size-3.5 text-primary" /> Candidates only ever read the published snapshot
               </span>
             </div>
           </Card>
@@ -580,11 +666,11 @@ export default function Results() {
         size="md"
         footer={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={() => setPublishTarget(null)} disabled={busy === 'publish'}>
+            <Button variant="outline" onClick={() => setPublishTarget(null)} disabled={busy === 'publish'}>
               Cancel
             </Button>
-            <Button className="rounded-xl" loading={busy === 'publish'} onClick={() => void publishNow()}>
-              <Rocket className="size-4" /> Publish snapshot
+            <Button loading={busy === 'publish'} onClick={() => void publishNow()}>
+              <Rocket className="size-3.5" /> Publish snapshot
             </Button>
           </>
         }
@@ -592,27 +678,28 @@ export default function Results() {
         {publishTarget && (
           <div className="space-y-3">
             {gate && !gate.ok && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs text-amber-900 leading-relaxed">
-                <div className="font-medium flex items-center gap-1.5">
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs leading-5 text-amber-900">
+                <div className="flex items-center gap-1.5 font-medium">
                   <AlertTriangle className="size-3.5" /> The gate is currently closed
                 </div>
-                <ul className="mt-1.5 list-disc pl-4 space-y-0.5">
+                <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
                   {gate.blockers.map((b, i) => (
                     <li key={i}>{b}</li>
                   ))}
                 </ul>
-                <div className="mt-1.5">Submitting now will be refused until these are resolved.</div>
+                <div className="mt-1.5">Publishing will be refused until these are resolved.</div>
               </div>
             )}
             {new Date(publishTarget.announcedAt).getTime() > Date.now() && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs text-amber-900 flex items-start gap-2 leading-relaxed">
-                <Clock3 className="size-3.5 shrink-0 mt-0.5" /> The announced minute ({fmtDateTime(publishTarget.announcedAt)}) has not been reached. Publishing before the announced time is
-                refused so no candidate sees results early.
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs leading-5 text-amber-900">
+                <Clock3 className="mt-0.5 size-3.5 shrink-0" /> The announced minute ({fmtDateTime(publishTarget.announcedAt)}) has not been reached. Publishing early is refused so no candidate sees results before the announced time.
               </div>
             )}
-            <div className="rounded-xl border border-border/70 bg-muted/25 px-3.5 py-3 text-xs text-muted-foreground leading-relaxed">
-              Publishing atomically writes the merit snapshot: ranks by normalised marks (ties broken deterministically), raw and normalised marks, and each candidate’s mark
-              changes. {publishTarget.supersedesRevisionNo != null ? `Revision v${publishTarget.supersedesRevisionNo} becomes immutable history.` : 'This is the first published revision.'}
+            <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3 text-xs leading-5 text-muted-foreground">
+              Publishing writes the merit list as one atomic snapshot: ranks by normalised marks with deterministic tie-breaks, raw and normalised marks, and each candidate’s mark changes.{' '}
+              {publishTarget.supersedesRevisionNo != null
+                ? `Revision v${publishTarget.supersedesRevisionNo} becomes immutable history.`
+                : 'This is the first published revision.'}
             </div>
           </div>
         )}
@@ -627,23 +714,21 @@ export default function Results() {
         size="md"
         footer={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={() => setRebuildTarget(null)} disabled={busy === 'rebuild'}>
+            <Button variant="outline" onClick={() => setRebuildTarget(null)} disabled={busy === 'rebuild'}>
               Cancel
             </Button>
-            <Button className="rounded-xl" loading={busy === 'rebuild'} onClick={() => void rebuildNow()}>
-              <Wrench className="size-4" /> Rebuild snapshot
+            <Button loading={busy === 'rebuild'} onClick={() => void rebuildNow()}>
+              <Wrench className="size-3.5" /> Rebuild snapshot
             </Button>
           </>
         }
       >
-        <div className="text-xs text-muted-foreground leading-relaxed space-y-2">
+        <div className="space-y-2.5 text-xs leading-5 text-muted-foreground">
           <p>
-            The rebuild re-reads each candidate’s primary evidence: the answer sheet, the immutable key version it was scored against, and the normalisation statistics. It never trusts
-            later unpublished edits in place.
+            Reads each candidate’s primary evidence again: the answer sheet, the key version it was scored against, and the normalisation statistics.
           </p>
-          <p className="rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5">
-            If the recomputed merit hash differs from the published hash, the rebuild is refused and the live snapshot is left untouched. Only the current published revision can be
-            rebuilt; older revisions are immutable history.
+          <p className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5">
+            If the recomputed merit hash differs from the published hash, the rebuild is refused and the live snapshot is left untouched. Only the current published revision can be rebuilt.
           </p>
         </div>
       </Modal>
@@ -661,15 +746,16 @@ export default function Results() {
         }
         footer={
           viewing && (
-            <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+            <div className="flex w-full flex-wrap items-center justify-between gap-3">
               <span className="text-[11px] text-muted-foreground">
-                {entriesTotal > 0 ? `${fmtNumber(Math.min(entriesOffset + 1, entriesTotal))}–${fmtNumber(Math.min(entriesOffset + PAGE, entriesTotal))} of ${fmtNumber(entriesTotal)}` : 'No entries'}
+                {entriesTotal > 0
+                  ? `${fmtNumber(Math.min(entriesOffset + 1, entriesTotal))}–${fmtNumber(Math.min(entriesOffset + PAGE, entriesTotal))} of ${fmtNumber(entriesTotal)}`
+                  : 'No entries'}
               </span>
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-lg"
                   disabled={entriesOffset === 0 || entriesLoading}
                   onClick={() => viewing && void loadEntries(viewing.revisionNo, Math.max(0, entriesOffset - PAGE))}
                 >
@@ -678,7 +764,6 @@ export default function Results() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-lg"
                   disabled={entriesOffset + PAGE >= entriesTotal || entriesLoading}
                   onClick={() => viewing && void loadEntries(viewing.revisionNo, entriesOffset + PAGE)}
                 >
@@ -691,54 +776,65 @@ export default function Results() {
       >
         {viewing && (
           <div className="space-y-4">
-            <div className="grid sm:grid-cols-3 gap-3">
-              <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5">
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5">
                 <div className="text-[11px] text-muted-foreground">Reason</div>
-                <div className="text-xs font-medium mt-0.5 leading-snug">{viewing.reason || '—'}</div>
+                <div className="mt-0.5 text-xs font-medium leading-5 text-slate-800">{viewing.reason || '—'}</div>
               </div>
-              <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5">
+              <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5">
                 <div className="text-[11px] text-muted-foreground">Entries in snapshot</div>
-                <div className="font-semibold text-lg tabular mt-0.5">{fmtNumber(entriesTotal)}</div>
+                <div className="mt-0.5 text-[18px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(entriesTotal)}</div>
               </div>
-              <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5">
+              <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5">
                 <div className="text-[11px] text-muted-foreground">Merit hash</div>
                 {typeof viewing.summary?.meritHash === 'string' ? (
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <span className="font-mono text-[11px] truncate">{(viewing.summary.meritHash as string).slice(0, 18)}…</span>
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    <span className="truncate font-mono text-[11px] text-slate-700">{(viewing.summary.meritHash as string).slice(0, 18)}…</span>
                     <CopyButton text={viewing.summary.meritHash as string} />
                   </div>
                 ) : (
-                  <div className="text-xs text-muted-foreground mt-1">Not published</div>
+                  <div className="mt-1 text-xs text-muted-foreground">Not published</div>
                 )}
               </div>
             </div>
 
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={entrySearch}
                 onChange={(e) => setEntrySearch(e.target.value)}
-                placeholder="Filter the loaded page by name, application no. or rank…"
-                className="pl-9 h-9 rounded-xl text-xs"
+                placeholder="Filter this page by name, application no. or rank…"
+                className="pl-9 pr-8"
+                aria-label="Filter merit list page"
               />
+              {entrySearch && (
+                <button
+                  type="button"
+                  aria-label="Clear filter"
+                  onClick={() => setEntrySearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
 
             {entriesError ? (
               <ErrorState error={entriesError} onRetry={() => void loadEntries(viewing.revisionNo, entriesOffset)} />
             ) : entriesLoading && entries.length === 0 ? (
-              <div className="space-y-2.5">
+              <div className="space-y-1.5">
                 {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-                  <Skeleton key={i} className="h-10 rounded-xl" />
+                  <Skeleton key={i} className="h-10 rounded-lg" />
                 ))}
               </div>
             ) : filteredEntries.length === 0 ? (
               <EmptyState
-                icon={<Medal className="size-5" />}
+                icon={<Medal />}
                 title={entries.length === 0 ? 'No snapshot entries' : 'No entries match that filter'}
                 description={entries.length === 0 ? 'This revision has no entries yet.' : 'Clear the filter to see the loaded page again.'}
               />
             ) : (
-              <div className="rounded-xl border border-border/70 overflow-hidden">
+              <div className="overflow-hidden rounded-lg border border-border">
                 <Table>
                   <thead>
                     <tr>
@@ -755,22 +851,33 @@ export default function Results() {
                     {filteredEntries.map((e) => {
                       const changes = Array.isArray(e.markChanges) ? e.markChanges : [];
                       return (
-                        <tr key={`${e.applicationNo}-${e.rank}`} className="hover:bg-muted/20">
+                        <tr key={`${e.applicationNo}-${e.rank}`} className="transition-colors hover:bg-[#f8fafc]">
                           <Td align="right">
-                            <span className={cn('inline-flex min-w-8 justify-center rounded-lg px-2 py-0.5 font-mono text-xs font-semibold', e.rank <= 3 ? 'bg-amber-100 text-amber-900' : 'bg-muted text-foreground')}>
+                            <span
+                              className={cn(
+                                'inline-flex min-w-8 justify-center rounded-md px-2 py-0.5 font-mono text-[11.5px] font-semibold',
+                                e.rank <= 3 ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700',
+                              )}
+                            >
                               #{e.rank}
                             </span>
                           </Td>
                           <Td>
-                            <div className="text-xs font-medium">{e.name}</div>
-                            <div className="font-mono text-[10px] text-muted-foreground">{e.applicationNo}</div>
+                            <div className="text-[12.5px] font-medium text-slate-900">{e.name}</div>
+                            <div className="font-mono text-[10.5px] text-muted-foreground">{e.applicationNo}</div>
                           </Td>
                           <Td>
                             <Badge tone="neutral">Shift {e.shiftNo}</Badge>
                           </Td>
-                          <Td align="right" className="tabular text-xs">{Number(e.rawMarks).toFixed(2)}</Td>
-                          <Td align="right" className="tabular text-xs font-semibold">{Number(e.normalisedMarks).toFixed(2)}</Td>
-                          <Td align="right" className="tabular text-xs">{e.wrongCount}</Td>
+                          <Td align="right" className="text-xs tabular text-slate-700">
+                            {Number(e.rawMarks).toFixed(2)}
+                          </Td>
+                          <Td align="right" className="text-xs font-semibold tabular text-slate-900">
+                            {Number(e.normalisedMarks).toFixed(2)}
+                          </Td>
+                          <Td align="right" className="text-xs tabular text-slate-700">
+                            {e.wrongCount}
+                          </Td>
                           <Td>
                             {changes.length === 0 ? (
                               <span className="text-[11px] text-muted-foreground">—</span>
@@ -785,8 +892,8 @@ export default function Results() {
                 </Table>
               </div>
             )}
-            <div className="text-[11px] text-muted-foreground leading-relaxed flex items-start gap-1.5">
-              <CheckCircle2 className="size-3.5 text-primary shrink-0 mt-0.5" />
+            <div className="flex items-start gap-1.5 text-[11px] leading-5 text-muted-foreground">
+              <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary" />
               Ranked by normalised marks with deterministic tie-breaking. This is the same snapshot each candidate reads from the portal.
             </div>
           </div>
@@ -833,29 +940,29 @@ function ScheduleModal({ gate, onClose, onDone }: { gate: Gate | null; onClose: 
       open
       onClose={() => { if (!submitting) onClose(); }}
       title="Schedule a result revision"
-      description="Creates the next revision number. It is published only once its announced minute arrives AND the publication gate is open."
+      description="Creates the next revision number. It goes live only once its announced minute arrives and the publication gate is open."
       size="md"
       footer={
         <>
-          <Button variant="outline" className="rounded-xl" onClick={onClose} disabled={submitting}>
+          <Button variant="outline" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" form="schedule-result-form" className="rounded-xl" loading={submitting}>
-            <CalendarClock className="size-4" /> Schedule revision
+          <Button type="submit" form="schedule-result-form" loading={submitting}>
+            <CalendarClock className="size-3.5" /> Schedule revision
           </Button>
         </>
       }
     >
       <form id="schedule-result-form" onSubmit={submit} className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive flex items-start gap-2">
-            <AlertTriangle className="size-3.5 shrink-0 mt-0.5" /> {error}
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> {error}
           </div>
         )}
         {gate && !gate.ok && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs text-amber-900 leading-relaxed">
+          <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs leading-5 text-amber-900">
             <div className="font-medium">The gate is currently closed</div>
-            <ul className="mt-1.5 list-disc pl-4 space-y-0.5">
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
               {gate.blockers.map((b, i) => (
                 <li key={i}>{b}</li>
               ))}
@@ -863,10 +970,10 @@ function ScheduleModal({ gate, onClose, onDone }: { gate: Gate | null; onClose: 
             <div className="mt-1.5">You can still schedule, but publishing will be refused until these are resolved.</div>
           </div>
         )}
-        <Field label="Announced date & time" hint="Your local time · shown to candidates exactly as this minute">
-          <Input type="datetime-local" value={announcedAt} onChange={(e) => setAnnouncedAt(e.target.value)} className="h-10 rounded-xl" disabled={submitting} />
+        <Field label="Announced date & time" hint="Your local time · shown to candidates as this minute">
+          <Input type="datetime-local" value={announcedAt} onChange={(e) => setAnnouncedAt(e.target.value)} disabled={submitting} />
         </Field>
-        <Field label="Reason for revision" hint="Shown to candidates and stored in the audit trail">
+        <Field label="Reason for revision" hint="Shown to candidates and kept on record">
           <Textarea
             rows={2}
             value={reason}
@@ -875,10 +982,9 @@ function ScheduleModal({ gate, onClose, onDone }: { gate: Gate | null; onClose: 
             disabled={submitting}
           />
         </Field>
-        <div className="rounded-xl border border-border/70 bg-muted/25 px-3.5 py-2.5 text-[11px] text-muted-foreground leading-relaxed flex items-start gap-2">
-          <ShieldCheck className="size-3.5 shrink-0 mt-0.5 text-primary" />
-          If this revision supersedes a live result, the previous snapshot becomes immutable history the moment the new one publishes. Candidates see the corrected rank and
-          exactly what changed for them.
+        <div className="flex items-start gap-2 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-2.5 text-[11px] leading-5 text-muted-foreground">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
+          If this revision replaces a live result, the previous snapshot becomes immutable history the moment the new one publishes. Candidates see the corrected rank and what changed for them.
         </div>
       </form>
     </Modal>

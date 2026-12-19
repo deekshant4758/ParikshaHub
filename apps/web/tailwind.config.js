@@ -43,22 +43,22 @@ export default {
         },
       },
       borderRadius: {
-        lg: '0.75rem',
-        xl: '0.875rem',
-        '2xl': '1rem',
+        lg: '0.5rem',
+        xl: '0.75rem',
+        '2xl': '0.875rem',
       },
       fontFamily: {
-        sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
-        serif: ['"IBM Plex Serif"', 'Georgia', 'serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+        sans: ['Inter', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
-        soft: '0 1px 2px rgba(13,25,38,.04), 0 12px 32px -18px rgba(13,25,38,.18)',
-        lift: '0 2px 4px rgba(13,25,38,.05), 0 24px 48px -20px rgba(13,25,38,.28)',
+        soft: '0 1px 2px rgba(16, 24, 40, 0.04)',
+        lift: '0 8px 24px -8px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.04)',
+        popover: '0 8px 24px -8px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.04)',
       },
       keyframes: {
         'fade-up': {
-          from: { opacity: '0', transform: 'translateY(8px)' },
+          from: { opacity: '0', transform: 'translateY(4px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
         },
         'fade-in': {
@@ -66,14 +66,14 @@ export default {
           to: { opacity: '1' },
         },
         'slide-in': {
-          from: { transform: 'translateX(24px)', opacity: '0' },
+          from: { transform: 'translateX(20px)', opacity: '0' },
           to: { transform: 'translateX(0)', opacity: '1' },
         },
       },
       animation: {
-        'fade-up': 'fade-up .35s ease-out both',
-        'fade-in': 'fade-in .25s ease-out both',
-        'slide-in': 'slide-in .3s ease-out both',
+        'fade-up': 'fade-up .18s ease-out both',
+        'fade-in': 'fade-in .15s ease-out both',
+        'slide-in': 'slide-in .2s ease-out both',
       },
     },
   },

@@ -1,22 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft,
-  ArrowRight,
   BadgeCheck,
-  CalendarDays,
   Check,
+  ChevronLeft,
   ChevronRight,
   CircleUserRound,
+  Clock3,
   CreditCard,
   Download,
   FileText,
-  Filter,
   IdCard,
   IndianRupee,
-  Loader2,
   MapPin,
-  Plus,
   RefreshCw,
   Search,
   Send,
@@ -26,24 +22,13 @@ import {
 } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import {
-  DISTRICTS,
-  POSTS,
-  cn,
-  fmtDate,
-  fmtDateTime,
-  fmtNumber,
-  inr,
-  statusTone,
-  titleCase,
-} from '../lib/format';
+import { DISTRICTS, POSTS, cn, fmtDate, fmtDateTime, fmtNumber, inr, pct, statusTone, titleCase } from '../lib/format';
 import { AppPage } from '../components/StaffLayout';
 import {
   Avatar,
   Badge,
   Button,
   Card,
-  CardContent,
   Drawer,
   EmptyState,
   ErrorState,
@@ -54,9 +39,9 @@ import {
   Select,
   Skeleton,
   StatCard,
+  Table,
   Td,
   Th,
-  Table,
   useToast,
 } from '../components/ui';
 
@@ -91,7 +76,15 @@ interface ListResponse {
 }
 
 interface OverviewStats {
-  stats: { applications: number; feesConfirmed: number; feesPending: number; allocated: number; cardsActive: number; cardsInvalid: number };
+  stats: {
+    applications: number;
+    feesConfirmed: number;
+    feesPending: number;
+    allocated: number;
+    cardsActive: number;
+    cardsInvalid: number;
+  };
+  allocation?: { eligible: number; unallocated: number };
 }
 
 interface Profile {
@@ -160,21 +153,21 @@ function Checkbox({
       type="button"
       onClick={() => onChange(!checked)}
       className={cn(
-        'w-full flex items-start gap-3 rounded-xl border p-3 text-left transition-colors focus-ring',
-        checked ? 'border-primary/40 bg-accent/40' : 'border-border/70 bg-card hover:bg-muted/40',
+        'flex w-full items-start gap-2.5 rounded-lg border p-3 text-left transition-colors focus-ring',
+        checked ? 'border-primary/35 bg-accent/60' : 'border-border bg-card hover:bg-muted/50',
       )}
     >
       <span
         className={cn(
-          'mt-0.5 size-4 rounded-md border flex items-center justify-center shrink-0 transition-colors',
-          checked ? 'bg-primary border-primary text-primary-foreground' : 'border-border bg-card',
+          'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border transition-colors',
+          checked ? 'border-primary bg-primary text-primary-foreground' : 'border-slate-300 bg-card',
         )}
       >
-        {checked && <Check className="size-3" />}
+        {checked && <Check className="size-2.5" strokeWidth={3} />}
       </span>
       <span className="min-w-0">
-        <span className="block text-sm font-medium">{label}</span>
-        {hint && <span className="block text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{hint}</span>}
+        <span className="block text-xs font-medium text-slate-800">{label}</span>
+        {hint && <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">{hint}</span>}
       </span>
     </button>
   );
@@ -199,7 +192,7 @@ export default function Candidates() {
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState('All statuses');
-  const [limit, setLimit] = useState(25);
+  const [limit] = useState(25);
   const [offset, setOffset] = useState(0);
 
   const [data, setData] = useState<ListResponse | null>(null);
@@ -219,7 +212,6 @@ export default function Candidates() {
   const [profileError, setProfileError] = useState<unknown>(null);
   const [profileBusy, setProfileBusy] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'photo' | 'reissue' | null>(null);
-  const firstLoad = useRef(true);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -248,8 +240,7 @@ export default function Candidates() {
 
   const loadOverview = useCallback(async () => {
     try {
-      const res = await api.get<OverviewStats>('/api/overview');
-      setOverview(res);
+      setOverview(await api.get<OverviewStats>('/api/overview'));
     } catch {
       /* optional contextual stats */
     }
@@ -289,13 +280,23 @@ export default function Candidates() {
   }, [loadList, loadOverview, loadProfile, selectedId]);
 
   const records = data?.records ?? [];
-  const from = data && data.filteredTotal > 0 ? offset + 1 : 0;
-  const to = data ? Math.min(offset + records.length, data.filteredTotal) : 0;
+  const filteredTotal = data?.filteredTotal ?? 0;
+  const from = data && filteredTotal > 0 ? offset + 1 : 0;
+  const to = data ? Math.min(offset + records.length, filteredTotal) : 0;
+  const totalPages = Math.max(1, Math.ceil(filteredTotal / limit));
+  const currentPage = Math.floor(offset / limit) + 1;
+  const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter(
+    (p) => totalPages <= 7 || p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1,
+  );
 
-  const statusCounts = useMemo(() => {
-    const c: Record<string, number> = { Verified: 0, 'Under review': 0, 'Action required': 0 };
-    for (const r of records) c[r.status] = (c[r.status] ?? 0) + 1;
-    return c;
+  const hasFilters = search !== '' || status !== 'All statuses';
+  const latestCreatedAt = useMemo(() => {
+    let best = 0;
+    for (const r of records) {
+      const t = new Date(r.createdAt).getTime();
+      if (t > best) best = t;
+    }
+    return best ? new Date(best) : null;
   }, [records]);
 
   async function createApplicant(e: FormEvent) {
@@ -384,46 +385,79 @@ export default function Candidates() {
     toast.success(`Exported ${records.length} candidate row(s)`);
   }
 
-  const hasFilters = search !== '' || status !== 'All statuses';
+  function goToPage(page: number) {
+    setOffset((Math.min(totalPages, Math.max(1, page)) - 1) * limit);
+  }
+
+  const stats = overview?.stats;
 
   return (
     <AppPage>
       <PageHeader
         eyebrow={
           <>
-            <Users className="size-4" /> Candidate ledger
+            <Users className="size-3.5" /> Candidate ledger
           </>
         }
         title="Candidates"
         description="Every application, fee, centre and admit card in one record. Open a row to act on it."
         actions={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={exportCsv} disabled={!records.length}>
-              <Download className="size-4" /> Export CSV
+            <Button variant="outline" onClick={exportCsv} disabled={!records.length}>
+              <Download className="size-3.5" /> Export CSV
             </Button>
-            <Button className="rounded-xl" onClick={() => { setForm(emptyForm); setFormError(null); setCreateOpen(true); }}>
-              <UserPlus className="size-4" /> New application
+            <Button onClick={() => { setForm(emptyForm); setFormError(null); setCreateOpen(true); }}>
+              <UserPlus className="size-3.5" /> New application
             </Button>
           </>
         }
       />
 
-      <div className="grid mt-6 gap-4 grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total applications" value={fmtNumber(overview?.stats.applications ?? data?.total ?? 0)} icon={<Users className="size-4" />} hint="All cycles in this workspace" />
-        <StatCard label="Fees confirmed" value={fmtNumber(overview?.stats.feesConfirmed ?? 0)} icon={<IndianRupee className="size-4" />} tone="success" hint={<><span className="font-medium text-amber-700">{fmtNumber(overview?.stats.feesPending ?? 0)}</span> payment(s) pending</>} />
-        <StatCard label="Seats allocated" value={fmtNumber(overview?.stats.allocated ?? 0)} icon={<MapPin className="size-4" />} tone="primary" hint={`${fmtNumber(overview?.stats.cardsActive ?? 0)} active admit card(s)`} />
-        <StatCard label="On this page" value={fmtNumber(records.length)} icon={<BadgeCheck className="size-4" />} hint={<>{statusCounts['Verified']} verified · {statusCounts['Under review']} in review</>} />
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <StatCard
+          label="Total candidates"
+          value={fmtNumber(stats?.applications ?? data?.total ?? 0)}
+          icon={<Users />}
+          tone="primary"
+          hint="Applications in the active cycle"
+        />
+        <StatCard
+          label="Fees confirmed"
+          value={fmtNumber(stats?.feesConfirmed ?? 0)}
+          icon={<IndianRupee />}
+          tone="success"
+          hint={
+            <>
+              <span className={cn((stats?.feesPending ?? 0) > 0 ? 'font-medium text-amber-700' : 'font-medium text-slate-700')}>
+                {fmtNumber(stats?.feesPending ?? 0)}
+              </span>{' '}
+              awaiting payment
+            </>
+          }
+        />
+        <StatCard
+          label="Seats allocated"
+          value={fmtNumber(stats?.allocated ?? 0)}
+          icon={<MapPin />}
+          tone={(overview?.allocation?.unallocated ?? 0) > 0 ? 'warning' : 'success'}
+          hint={
+            <>
+              <span className="font-medium text-slate-700">{pct(stats?.allocated ?? 0, stats?.applications ?? 0)}</span> of candidates ·{' '}
+              {fmtNumber(overview?.allocation?.unallocated ?? 0)} awaiting a seat
+            </>
+          }
+        />
       </div>
 
-      <Card className="mt-6 rounded-2xl overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-border/60 flex flex-col lg:flex-row lg:items-center gap-3">
-          <div className="relative flex-1 min-w-0">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+      <Card className="mt-4 overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search by name, application number, mobile or email…"
-              className="pl-10 pr-9 h-11 rounded-xl"
+              className="pl-9 pr-8"
               aria-label="Search candidates"
             />
             {searchInput && (
@@ -431,65 +465,49 @@ export default function Candidates() {
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setSearchInput('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3.5" />
               </button>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Filter className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground z-10" />
-              <Select
-                value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value);
-                  setOffset(0);
-                }}
-                className="pl-9 h-11 rounded-xl min-w-[10.5rem]"
-                aria-label="Filter by status"
-              >
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </Select>
-            </div>
-            <Button variant="outline" size="md" className="rounded-xl h-11" onClick={() => void refreshAll()} disabled={loading || refreshing}>
-              <RefreshCw className={cn('size-4', (loading || refreshing) && 'animate-spin')} /> Refresh
+          <div className="flex items-center gap-2">
+            <Select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setOffset(0);
+              }}
+              className="min-w-[10.5rem]"
+              aria-label="Filter by status"
+            >
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </Select>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => void refreshAll()}
+              disabled={loading || refreshing}
+              title="Refresh candidates"
+              aria-label="Refresh candidates"
+            >
+              <RefreshCw className={cn('size-3.5', (loading || refreshing) && 'animate-spin')} />
             </Button>
           </div>
         </div>
 
-        {hasFilters && (
-          <div className="px-5 py-2.5 bg-muted/30 border-b border-border/50 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>Active filters:</span>
-            {search && (
-              <button type="button" onClick={() => setSearchInput('')} className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-foreground hover:bg-muted">
-                “{search}” <X className="size-3" />
-              </button>
-            )}
-            {status !== 'All statuses' && (
-              <button type="button" onClick={() => { setStatus('All statuses'); setOffset(0); }} className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-foreground hover:bg-muted">
-                {status} <X className="size-3" />
-              </button>
-            )}
-            <button type="button" onClick={() => { setSearchInput(''); setStatus('All statuses'); }} className="text-primary font-medium hover:underline underline-offset-4 ml-1">
-              Clear all
-            </button>
-            <span className="ml-auto tabular">{fmtNumber(data?.filteredTotal ?? 0)} matching record(s)</span>
-          </div>
-        )}
-
         {loading && !data ? (
-          <div className="p-5 space-y-3">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4">
-                <Skeleton className="size-9 rounded-full" />
+          <div className="space-y-1 p-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-6 py-2.5">
+                <Skeleton className="h-3.5 w-28" />
                 <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-3.5 w-48" />
-                  <Skeleton className="h-3 w-32" />
+                  <Skeleton className="h-3.5 w-44" />
+                  <Skeleton className="h-3 w-36" />
                 </div>
-                <Skeleton className="h-6 w-24 rounded-full" />
+                <Skeleton className="h-6 w-20 rounded-full" />
               </div>
             ))}
           </div>
@@ -497,7 +515,7 @@ export default function Candidates() {
           <ErrorState error={error} onRetry={() => void loadList()} />
         ) : records.length === 0 ? (
           <EmptyState
-            icon={<CircleUserRound className="size-5" />}
+            icon={<CircleUserRound />}
             title={hasFilters ? 'No candidates match these filters' : 'No applications yet'}
             description={hasFilters ? 'Try a different name, application number or status.' : 'Create the first application to start a candidate record.'}
             action={
@@ -507,112 +525,100 @@ export default function Candidates() {
                 </Button>
               ) : (
                 <Button size="sm" onClick={() => setCreateOpen(true)}>
-                  <Plus className="size-3.5" /> New application
+                  <UserPlus className="size-3.5" /> New application
                 </Button>
               )
             }
           />
         ) : (
-          <div className={cn('transition-opacity', loading && 'opacity-60 pointer-events-none')}>
+          <div className={cn('transition-opacity', loading && 'pointer-events-none opacity-60')}>
             <Table>
               <thead>
                 <tr>
+                  <Th>Application ID</Th>
                   <Th>Candidate</Th>
-                  <Th>Application</Th>
-                  <Th className="hidden md:table-cell">Post & district</Th>
-                  <Th>Fee</Th>
-                  <Th className="hidden lg:table-cell">Centre / shift</Th>
-                  <Th className="hidden sm:table-cell">Admit card</Th>
+                  <Th className="hidden lg:table-cell">Applied for</Th>
+                  <Th className="hidden lg:table-cell">District</Th>
+                  <Th className="hidden lg:table-cell">Submitted</Th>
                   <Th>Status</Th>
-                  <Th className="w-10" />
                 </tr>
               </thead>
               <tbody>
                 {records.map((r) => (
-                  <tr
-                    key={r.id}
-                    onClick={() => setSelectedId(r.id)}
-                    className="cursor-pointer hover:bg-muted/30 transition-colors group"
-                  >
+                  <tr key={r.id} onClick={() => setSelectedId(r.id)} className="group cursor-pointer transition-colors hover:bg-[#f8fafc]">
+                    <Td className="whitespace-nowrap font-mono text-[11.5px] font-medium text-slate-600">{r.applicationNo}</Td>
                     <Td>
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Avatar name={r.name} className="size-8 text-[11px]" />
-                        <div className="min-w-0">
-                          <div className="font-medium text-sm truncate max-w-[12rem]">{r.name}</div>
-                          <div className="text-[11px] text-muted-foreground truncate max-w-[14rem]">{r.email}</div>
-                        </div>
-                      </div>
+                      <div className="max-w-[15rem] truncate text-[13px] font-medium text-slate-900">{r.name}</div>
+                      <div className="max-w-[15rem] truncate text-[11.5px] text-muted-foreground">{r.email}</div>
                     </Td>
-                    <Td>
-                      <div className="font-mono text-xs">{r.applicationNo}</div>
-                      <div className="text-[11px] text-muted-foreground md:hidden">{r.postName}</div>
-                    </Td>
-                    <Td className="hidden md:table-cell">
-                      <div className="text-xs font-medium">{r.postName}</div>
-                      <div className="text-[11px] text-muted-foreground">{r.district}</div>
-                    </Td>
-                    <Td>
-                      <Badge tone={statusTone(r.paymentStatus ?? 'pending')}>{titleCase(r.paymentStatus ?? 'not started')}</Badge>
-                    </Td>
-                    <Td className="hidden lg:table-cell">
-                      {r.centreCode ? (
-                        <>
-                          <div className="text-xs font-medium">
-                            {r.centreCode} <span className="text-muted-foreground font-normal">· Shift {r.shiftNo}</span>
-                          </div>
-                          <div className="text-[11px] text-muted-foreground truncate max-w-[11rem]">{r.centreName}</div>
-                        </>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Not allocated</span>
-                      )}
-                    </Td>
-                    <Td className="hidden sm:table-cell">
-                      {r.activeCardVersion != null ? (
-                        <Badge tone="success">
-                          <IdCard className="size-3" /> v{r.activeCardVersion}
-                        </Badge>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </Td>
+                    <Td className="hidden whitespace-nowrap text-[12.5px] text-slate-700 lg:table-cell">{r.postName}</Td>
+                    <Td className="hidden whitespace-nowrap text-[12.5px] text-slate-600 lg:table-cell">{r.district}</Td>
+                    <Td className="hidden whitespace-nowrap text-xs text-muted-foreground lg:table-cell">{fmtDate(r.createdAt)}</Td>
                     <Td>
                       <StatusBadge status={r.status} />
-                    </Td>
-                    <Td align="right">
-                      <ChevronRight className="size-4 text-muted-foreground/60 group-hover:text-primary transition-colors inline" />
                     </Td>
                   </tr>
                 ))}
               </tbody>
             </Table>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-border/60 text-xs text-muted-foreground">
-              <div className="flex items-center gap-3">
-                <span className="tabular">
-                  Showing <span className="text-foreground font-medium">{fmtNumber(from)}</span>–<span className="text-foreground font-medium">{fmtNumber(to)}</span> of{' '}
-                  <span className="text-foreground font-medium">{fmtNumber(data?.filteredTotal ?? 0)}</span>
-                </span>
-                <span className="hidden sm:inline text-border">|</span>
-                <label className="hidden sm:flex items-center gap-1.5">
-                  Rows
-                  <select
-                    value={limit}
-                    onChange={(e) => { setLimit(Number(e.target.value)); setOffset(0); }}
-                    className="rounded-lg border border-input bg-card px-2 py-1 text-xs focus-ring"
-                  >
-                    {[10, 25, 50, 100].map((n) => (
-                      <option key={n} value={n}>{n}</option>
-                    ))}
-                  </select>
-                </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+              <div className="text-xs text-muted-foreground tabular">
+                Showing <span className="font-medium text-slate-700">{fmtNumber(from)}–{fmtNumber(to)}</span> of{' '}
+                <span className="font-medium text-slate-700">{fmtNumber(filteredTotal)}</span> candidates
               </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" className="rounded-lg" disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - limit))}>
-                  <ArrowLeft className="size-3.5" /> Previous
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="px-2"
+                  disabled={offset === 0 || loading}
+                  onClick={() => goToPage(currentPage - 1)}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="size-3.5" />
                 </Button>
-                <Button variant="outline" size="sm" className="rounded-lg" disabled={offset + limit >= (data?.filteredTotal ?? 0) || loading} onClick={() => setOffset(offset + limit)}>
-                  Next <ArrowRight className="size-3.5" />
+                {pageNumbers.map((p, idx) => {
+                  const prev = pageNumbers[idx - 1];
+                  const gap = prev !== undefined && p - prev > 1;
+                  return (
+                    <span key={p} className="flex items-center gap-1">
+                      {gap && <span className="px-1 text-xs text-muted-foreground">…</span>}
+                      <button
+                        type="button"
+                        onClick={() => goToPage(p)}
+                        className={cn(
+                          'h-8 min-w-8 rounded-lg px-2 text-xs font-medium tabular transition-colors focus-ring',
+                          p === currentPage ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-slate-600 hover:bg-muted',
+                        )}
+                        aria-current={p === currentPage ? 'page' : undefined}
+                      >
+                        {p}
+                      </button>
+                    </span>
+                  );
+                })}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="px-2"
+                  disabled={offset + limit >= filteredTotal || loading}
+                  onClick={() => goToPage(currentPage + 1)}
+                  aria-label="Next page"
+                >
+                  <ChevronRight className="size-3.5" />
                 </Button>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-[#fafbfc] px-4 py-2.5 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Clock3 className="size-3" />
+                {latestCreatedAt
+                  ? `Last application received ${fmtDateTime(latestCreatedAt)}`
+                  : 'No applications received yet'}
+              </span>
+              <span>{fmtNumber(data?.total ?? 0)} total records in the ledger</span>
             </div>
           </div>
         )}
@@ -627,20 +633,20 @@ export default function Candidates() {
         size="lg"
         footer={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={() => setCreateOpen(false)} disabled={creating}>
+            <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>
               Cancel
             </Button>
-            <Button className="rounded-xl" type="submit" form="new-applicant-form" loading={creating}>
-              <UserPlus className="size-4" /> Create application
+            <Button type="submit" form="new-applicant-form" loading={creating}>
+              <UserPlus className="size-3.5" /> Create application
             </Button>
           </>
         }
       >
-        <form id="new-applicant-form" onSubmit={createApplicant} className="space-y-5">
+        <form id="new-applicant-form" onSubmit={createApplicant} className="space-y-4">
           {formError && (
-            <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">{formError}</div>
+            <div className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">{formError}</div>
           )}
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid gap-3.5 sm:grid-cols-2">
             <Field label="Full name" className="sm:col-span-2">
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Kavya Reddy" autoFocus />
             </Field>
@@ -670,8 +676,8 @@ export default function Candidates() {
           </div>
 
           <div>
-            <div className="text-xs font-medium text-foreground/80 mb-1.5">Centre preferences</div>
-            <div className="grid sm:grid-cols-3 gap-3">
+            <div className="mb-1.5 text-xs font-medium text-slate-700">Centre preferences</div>
+            <div className="grid gap-3 sm:grid-cols-3">
               {(['pref1', 'pref2', 'pref3'] as const).map((key, i) => (
                 <Field key={key} label={`Preference ${i + 1}`}>
                   <Select value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })}>
@@ -682,13 +688,13 @@ export default function Candidates() {
                 </Field>
               ))}
             </div>
-            <div className="text-[11px] text-muted-foreground mt-1.5">Allocation tries preferences in order, then falls back to any district with a free seat.</div>
+            <div className="mt-1.5 text-[11px] text-muted-foreground">Allocation tries preferences in order, then falls back to any district with a free seat.</div>
           </div>
 
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className="grid gap-2.5 sm:grid-cols-3">
             <Checkbox checked={form.accessibleSeat} onChange={(v) => setForm({ ...form, accessibleSeat: v })} label="Accessible seat" hint="Reserves an accessible seat where available" />
             <Checkbox checked={form.scribeRequired} onChange={(v) => setForm({ ...form, scribeRequired: v })} label="Scribe required" hint="Flags the centre for a scribe" />
-            <Checkbox checked={form.feeWaived} onChange={(v) => setForm({ ...form, feeWaived: v })} label="Fee waived" hint="Fee is treated as confirmed without payment" />
+            <Checkbox checked={form.feeWaived} onChange={(v) => setForm({ ...form, feeWaived: v })} label="Fee waived" hint="Treated as confirmed without payment" />
           </div>
         </form>
       </Modal>
@@ -705,7 +711,6 @@ export default function Candidates() {
             <>
               {profile.status !== 'Verified' && profile.paymentStatus !== 'paid' && profile.paymentStatus !== 'waived' && canMoney && (
                 <Button
-                  className="rounded-xl"
                   loading={profileBusy === 'pay'}
                   disabled={profileBusy !== null}
                   onClick={() =>
@@ -715,13 +720,12 @@ export default function Candidates() {
                     })
                   }
                 >
-                  <CreditCard className="size-4" /> Pay at simulated gateway
+                  <CreditCard className="size-3.5" /> Pay at simulated gateway
                 </Button>
               )}
               {profile.cardVersion != null && (
                 <Button
                   variant="outline"
-                  className="rounded-xl"
                   onClick={() =>
                     window.open(
                       `/api/candidate/admit-card/pdf?applicationNo=${encodeURIComponent(profile.applicant.applicationNo)}&dob=${encodeURIComponent(profile.applicant.dob)}`,
@@ -730,133 +734,126 @@ export default function Candidates() {
                     )
                   }
                 >
-                  <Download className="size-4" /> Download admit card PDF
+                  <Download className="size-3.5" /> Admit card PDF
                 </Button>
               )}
               {canRun && profile.centreCode && (
                 <Button
                   variant="outline"
-                  className="rounded-xl"
                   loading={profileBusy === 'reissue'}
                   disabled={profileBusy !== null}
                   onClick={() => setConfirmAction('reissue')}
                 >
-                  <Send className="size-4" /> Reissue admit card
+                  <Send className="size-3.5" /> Reissue card
                 </Button>
               )}
               <Button
                 variant="ghost"
-                className="rounded-xl ml-auto"
+                className="ml-auto"
                 loading={profileBusy === 'photo'}
                 disabled={profileBusy !== null}
                 onClick={() => setConfirmAction('photo')}
               >
-                <RefreshCw className="size-4" /> Update photo
+                <RefreshCw className="size-3.5" /> Update photo
               </Button>
             </>
           ) : undefined
         }
       >
         {profileLoading && !profile ? (
-          <div className="space-y-4">
-            <Skeleton className="h-24 rounded-2xl" />
-            <Skeleton className="h-40 rounded-2xl" />
-            <Skeleton className="h-32 rounded-2xl" />
+          <div className="space-y-3">
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-36 rounded-xl" />
           </div>
         ) : profileError ? (
           <ErrorState error={profileError} onRetry={() => selectedId && void loadProfile(selectedId)} />
         ) : profile ? (
-          <div className="space-y-5">
-            {/* identity */}
-            <div className="rounded-2xl border border-border/70 bg-muted/30 p-4 flex items-start gap-4">
-              <Avatar name={profile.applicant.name} className="size-12 text-sm" />
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-border bg-[#fafbfc] p-4">
+              <Avatar name={profile.applicant.name} className="size-10 text-xs" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="font-semibold text-lg tracking-tight">{profile.applicant.name}</div>
+                  <div className="text-[15px] font-semibold tracking-[-0.015em] text-slate-900">{profile.applicant.name}</div>
                   <StatusBadge status={profile.status} />
                 </div>
-                <div className="font-mono text-xs text-muted-foreground mt-1">{profile.applicant.applicationNo}</div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground mt-2">
+                <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{profile.applicant.applicationNo}</div>
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5"><Send className="size-3" /> {profile.applicant.email}</span>
                   <span className="inline-flex items-center gap-1.5"><CircleUserRound className="size-3" /> {profile.applicant.mobile}</span>
                 </div>
               </div>
             </div>
 
-            {Boolean(profileError) && <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">{String((profileError as Error)?.message ?? profileError)}</div>}
-
-            {/* quick tiles */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-border/70 bg-card p-3.5">
-                <div className="text-[11px] text-muted-foreground">Fee status</div>
-                <div className="mt-1.5"><Badge tone={statusTone(profile.paymentStatus ?? 'pending')}>{titleCase(profile.paymentStatus ?? 'not started')}</Badge></div>
-              </div>
-              <div className="rounded-xl border border-border/70 bg-card p-3.5">
-                <div className="text-[11px] text-muted-foreground">Fee amount</div>
-                <div className="font-semibold text-lg tabular mt-0.5">{profile.paymentAmountPaise != null ? inr(profile.paymentAmountPaise) : '—'}</div>
-              </div>
-              <div className="rounded-xl border border-border/70 bg-card p-3.5">
-                <div className="text-[11px] text-muted-foreground">Admit card</div>
-                <div className="font-semibold text-lg tabular mt-0.5">{profile.cardVersion != null ? `v${profile.cardVersion}` : '—'}</div>
-              </div>
-              <div className="rounded-xl border border-border/70 bg-card p-3.5">
-                <div className="text-[11px] text-muted-foreground">Photo version</div>
-                <div className="font-semibold text-lg tabular mt-0.5">v{profile.applicant.photoVersion}</div>
-              </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {[
+                {
+                  label: 'Fee status',
+                  value: <Badge tone={statusTone(profile.paymentStatus ?? 'pending')}>{titleCase(profile.paymentStatus ?? 'not started')}</Badge>,
+                },
+                { label: 'Fee amount', value: <span className="tabular">{profile.paymentAmountPaise != null ? inr(profile.paymentAmountPaise) : '—'}</span> },
+                { label: 'Admit card', value: <span className="tabular">{profile.cardVersion != null ? `v${profile.cardVersion}` : '—'}</span> },
+                { label: 'Photo version', value: <span className="tabular">v{profile.applicant.photoVersion}</span> },
+              ].map((tile) => (
+                <div key={tile.label} className="rounded-lg border border-border p-3">
+                  <div className="text-[11px] text-muted-foreground">{tile.label}</div>
+                  <div className="mt-1 text-[13px] font-semibold text-slate-900">{tile.value}</div>
+                </div>
+              ))}
             </div>
 
-            {/* payment */}
-            <section className="rounded-2xl border border-border/70 bg-card overflow-hidden">
-              <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-3">
-                <div className="font-semibold text-sm flex items-center gap-2"><IndianRupee className="size-4 text-muted-foreground" /> Fee & payment</div>
+            <section className="overflow-hidden rounded-xl border border-border">
+              <div className="flex items-center justify-between gap-3 border-b border-border bg-[#fafbfc] px-4 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-800"><IndianRupee className="size-3.5 text-muted-foreground" /> Fee &amp; payment</div>
                 {profile.waived && <Badge tone="primary">Waived</Badge>}
               </div>
-              <div className="px-4 py-3.5 text-xs text-muted-foreground leading-relaxed">
+              <div className="px-4 py-3 text-xs leading-5 text-muted-foreground">
                 {profile.paymentStatus === 'paid' || profile.paymentStatus === 'waived' ? (
-                  <div className="flex items-center gap-2 text-foreground">
-                    <BadgeCheck className="size-4 text-emerald-600" />
-                    Fee {profile.paymentStatus === 'waived' ? 'waived at intake' : 'confirmed via gateway'} — the candidate is eligible for allocation.
+                  <div className="flex items-center gap-2 text-slate-700">
+                    <BadgeCheck className="size-4 shrink-0 text-emerald-600" />
+                    Fee {profile.paymentStatus === 'waived' ? 'waived at intake' : 'confirmed via gateway'} — eligible for allocation.
                   </div>
                 ) : profile.paymentStatus === 'created' ? (
                   <>
-                    A payment is open but not yet confirmed. The gateway may retry success callbacks; ParikshaHub pays the fee at most once.
-                    {profile.refundStatus && <span className="ml-1">Refund status: <span className="font-medium text-foreground">{profile.refundStatus}</span>.</span>}
+                    Payment opened but not yet confirmed. Retried gateway callbacks still settle this fee at most once.
+                    {profile.refundStatus && profile.refundStatus !== 'none' && (
+                      <span className="ml-1">Refund status: <span className="font-medium text-slate-700">{profile.refundStatus}</span>.</span>
+                    )}
                   </>
                 ) : (
-                  'No fee record has been opened yet. The candidate or finance desk can start a checkout for ₹500.'
+                  'No fee record opened yet. Finance can start a checkout for ₹500 from this record or the Payments workspace.'
                 )}
               </div>
             </section>
 
-            {/* allocation & card */}
-            <section className="rounded-2xl border border-border/70 bg-card overflow-hidden">
-              <div className="px-4 py-3 border-b border-border/60 font-semibold text-sm flex items-center gap-2">
-                <MapPin className="size-4 text-muted-foreground" /> Allocation & admit card
+            <section className="overflow-hidden rounded-xl border border-border">
+              <div className="flex items-center gap-2 border-b border-border bg-[#fafbfc] px-4 py-2.5 text-xs font-semibold text-slate-800">
+                <MapPin className="size-3.5 text-muted-foreground" /> Allocation &amp; admit card
               </div>
               {profile.centreCode ? (
-                <div className="p-4 grid sm:grid-cols-2 gap-4">
-                  <div className="rounded-xl bg-muted/40 border border-border/60 p-3.5">
+                <div className="grid gap-3 p-4 sm:grid-cols-2">
+                  <div className="rounded-lg border border-border bg-[#fafbfc] p-3">
                     <div className="text-[11px] text-muted-foreground">Centre</div>
-                    <div className="font-medium text-sm mt-1">{profile.centreName}</div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
+                    <div className="mt-0.5 text-[13px] font-medium text-slate-900">{profile.centreName}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
                       {profile.centreCode} · Shift {profile.shiftNo} · {profile.centreDistrict}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-muted/40 border border-border/60 p-3.5">
+                  <div className="rounded-lg border border-border bg-[#fafbfc] p-3">
                     <div className="text-[11px] text-muted-foreground">Exam date</div>
-                    <div className="font-medium text-sm mt-1">{fmtDate(profile.examDate, { weekday: 'short' })}</div>
-                    <div className="text-xs text-muted-foreground mt-0.5">Seat type: {titleCase(profile.seatType ?? 'general')}</div>
+                    <div className="mt-0.5 text-[13px] font-medium text-slate-900">{fmtDate(profile.examDate, { weekday: 'short' })}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">Seat type: {titleCase(profile.seatType ?? 'general')}</div>
                   </div>
-                  <div className="sm:col-span-2 rounded-xl border border-border/60 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3 sm:col-span-2">
                     <div className="flex items-center gap-3">
-                      <div className={cn('size-9 rounded-xl flex items-center justify-center', profile.cardVersion != null ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground')}>
+                      <span className={cn('flex size-8 items-center justify-center rounded-lg', profile.cardVersion != null ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground')}>
                         <IdCard className="size-4" />
-                      </div>
+                      </span>
                       <div>
-                        <div className="text-sm font-medium">
+                        <div className="text-xs font-medium text-slate-800">
                           {profile.cardVersion != null ? `Active admit card · version ${profile.cardVersion}` : 'Admit card not generated yet'}
                         </div>
-                        <div className="text-[11px] text-muted-foreground mt-0.5">
+                        <div className="mt-0.5 text-[11px] text-muted-foreground">
                           {profile.cardVersion != null
                             ? `Issued ${fmtDateTime(profile.cardIssuedAt)} · photo v${profile.cardPhotoVersion ?? '—'} vs current v${profile.applicant.photoVersion}`
                             : 'Generate admit cards from the Admit cards workspace, or reissue after allocation.'}
@@ -869,18 +866,17 @@ export default function Candidates() {
                   </div>
                 </div>
               ) : (
-                <div className="px-4 py-4 text-xs text-muted-foreground">
+                <div className="px-4 py-3.5 text-xs leading-5 text-muted-foreground">
                   Not allocated yet. Run seat allocation to place this candidate; admit cards become available after payment and allocation.
                 </div>
               )}
             </section>
 
-            {/* application details */}
-            <section className="rounded-2xl border border-border/70 bg-card overflow-hidden">
-              <div className="px-4 py-3 border-b border-border/60 font-semibold text-sm flex items-center gap-2">
-                <FileText className="size-4 text-muted-foreground" /> Application details
+            <section className="overflow-hidden rounded-xl border border-border">
+              <div className="flex items-center gap-2 border-b border-border bg-[#fafbfc] px-4 py-2.5 text-xs font-semibold text-slate-800">
+                <FileText className="size-3.5 text-muted-foreground" /> Application details
               </div>
-              <dl className="p-4 grid sm:grid-cols-2 gap-x-6 gap-y-3.5 text-sm">
+              <dl className="grid gap-x-6 gap-y-3 p-4 text-xs sm:grid-cols-2">
                 {[
                   ['Date of birth', fmtDate(profile.applicant.dob)],
                   ['Home district', profile.applicant.district],
@@ -890,15 +886,15 @@ export default function Candidates() {
                   ['Scribe required', profile.applicant.scribeRequired ? 'Yes' : 'No'],
                 ].map(([k, v]) => (
                   <div key={k} className="flex items-start justify-between gap-3">
-                    <dt className="text-xs text-muted-foreground">{k}</dt>
-                    <dd className="text-xs font-medium text-right">{v}</dd>
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="text-right font-medium text-slate-800">{v}</dd>
                   </div>
                 ))}
-                <div className="sm:col-span-2 pt-1">
-                  <div className="text-xs text-muted-foreground mb-2">Centre preferences, in order</div>
-                  <div className="flex flex-wrap gap-2">
+                <div className="pt-1 sm:col-span-2">
+                  <div className="mb-2 text-muted-foreground">Centre preferences, in order</div>
+                  <div className="flex flex-wrap gap-1.5">
                     {(profile.applicant.preferences ?? []).map((p, i) => (
-                      <span key={`${p}-${i}`} className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background px-2.5 py-1 text-xs">
+                      <span key={`${p}-${i}`} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-[#fafbfc] px-2 py-1 text-[11.5px] text-slate-700">
                         <span className="font-mono text-[10px] text-muted-foreground">{i + 1}</span> {p}
                       </span>
                     ))}
@@ -910,24 +906,23 @@ export default function Candidates() {
         ) : null}
       </Drawer>
 
-      {/* confirmation modals */}
+      {/* Confirmation modals */}
       <Modal
         open={confirmAction !== null}
         onClose={() => setConfirmAction(null)}
         title={confirmAction === 'photo' ? 'Update candidate photo?' : 'Reissue admit card?'}
         description={
           confirmAction === 'photo'
-            ? 'This bumps the photo version. If the candidate has an active admit card, that card is invalidated immediately and a fresh card is queued in the urgent lane.'
+            ? 'This bumps the photo version. An active admit card is invalidated immediately and a fresh card is queued in the urgent lane.'
             : 'The current admit card is invalidated immediately and a new version is queued ahead of any bulk generation.'
         }
         size="sm"
         footer={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={() => setConfirmAction(null)} disabled={profileBusy !== null}>
+            <Button variant="outline" onClick={() => setConfirmAction(null)} disabled={profileBusy !== null}>
               Cancel
             </Button>
             <Button
-              className="rounded-xl"
               loading={profileBusy === (confirmAction === 'photo' ? 'photo' : 'reissue')}
               disabled={profileBusy !== null}
               onClick={() => {
@@ -945,18 +940,18 @@ export default function Candidates() {
                 }
               }}
             >
-              {confirmAction === 'photo' ? <RefreshCw className="size-4" /> : <Send className="size-4" />}
+              {confirmAction === 'photo' ? <RefreshCw className="size-3.5" /> : <Send className="size-3.5" />}
               {confirmAction === 'photo' ? 'Update photo & reissue' : 'Reissue card'}
             </Button>
           </>
         }
       >
         {profile && (
-          <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5 text-sm">
-            <div className="font-medium">{profile.applicant.name}</div>
-            <div className="text-xs text-muted-foreground mt-0.5 font-mono">{profile.applicant.applicationNo}</div>
+          <div className="rounded-lg border border-border bg-[#fafbfc] p-3.5 text-xs">
+            <div className="text-[13px] font-medium text-slate-900">{profile.applicant.name}</div>
+            <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{profile.applicant.applicationNo}</div>
             {profile.cardVersion != null && (
-              <div className="text-xs text-muted-foreground mt-2">Current card: version {profile.cardVersion} · photo v{profile.cardPhotoVersion ?? '—'}</div>
+              <div className="mt-2 text-muted-foreground">Current card: version {profile.cardVersion} · photo v{profile.cardPhotoVersion ?? '—'}</div>
             )}
           </div>
         )}
@@ -964,3 +959,4 @@ export default function Candidates() {
     </AppPage>
   );
 }
+

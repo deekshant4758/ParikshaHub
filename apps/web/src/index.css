@@ -3,39 +3,33 @@
 @tailwind utilities;
 
 /*
- * Cerulean Ledger — the Flowstep theme tokens converted to HSL channels so
- * Tailwind opacity modifiers keep working. Source values:
- *   primary      oklch(0.455 0.16 240)   -> #005ca5
- *   background   oklch(0.992 0.004 245)  -> #fafdff
- *   card         oklch(0.998 0.003 245)  -> #fdffff
- *   muted        oklch(0.965 0.008 248)  -> #eff4f9
- *   border       oklch(0.89 0.012 250)   -> #d5dbe3
- *   destructive  oklch(0.54 0.19 26)     -> #c52b2d
- *   radius       0.75rem
+ * ParikshaHub design tokens.
+ * A restrained, document-like operations interface: cool neutral canvas,
+ * white surfaces, thin ink borders, deep blue as the single action colour.
  */
 @layer base {
   :root {
-    --background: 204 100% 99%;
-    --foreground: 210 49% 10%;
-    --card: 192 100% 99.6%;
-    --card-foreground: 210 49% 10%;
-    --primary: 207 100% 32%;
+    --background: 216 33% 97%;
+    --foreground: 218 39% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 218 39% 14%;
+    --primary: 221 78% 46%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 210 49% 10%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 213 10% 40%;
-    --accent: 205 86% 93%;
-    --accent-foreground: 207 100% 22%;
-    --destructive: 359 63% 47%;
+    --secondary: 216 30% 95%;
+    --secondary-foreground: 218 39% 14%;
+    --muted: 216 30% 96%;
+    --muted-foreground: 218 12% 44%;
+    --accent: 219 100% 96%;
+    --accent-foreground: 221 78% 38%;
+    --destructive: 4 66% 50%;
     --destructive-foreground: 0 0% 100%;
-    --success: 152 62% 30%;
+    --success: 158 71% 30%;
     --success-foreground: 0 0% 100%;
-    --warning: 33 92% 38%;
+    --warning: 32 95% 38%;
     --warning-foreground: 0 0% 100%;
-    --border: 214 20% 86%;
-    --input: 214 20% 86%;
-    --ring: 207 100% 32%;
+    --border: 214 24% 91%;
+    --input: 214 24% 88%;
+    --ring: 221 78% 46%;
   }
 
   * {
@@ -44,41 +38,27 @@
 
   html {
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
   }
 
   body {
     @apply bg-background text-foreground font-sans;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
+    font-size: 13px;
+    line-height: 1.5;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
   ::selection {
-    background: hsl(var(--primary) / 0.18);
+    background: hsl(var(--primary) / 0.16);
   }
 }
 
 @layer components {
-  .ledger-grid {
-    background-image:
-      linear-gradient(to right, hsl(var(--border) / 0.5) 1px, transparent 1px),
-      linear-gradient(to bottom, hsl(var(--border) / 0.5) 1px, transparent 1px);
-    background-size: 48px 48px;
-  }
-  .ledger-dots {
-    background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px);
-    background-size: 18px 18px;
-  }
-  .glass {
-    background: hsl(var(--card) / 0.82);
-    backdrop-filter: blur(14px);
-  }
-  .hairline {
-    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.7);
-  }
   .scrollbar-thin::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
     background: hsl(var(--border));
@@ -88,7 +68,10 @@
     background: transparent;
   }
   .focus-ring {
-    @apply outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring;
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-offset-1 focus-visible:ring-offset-background;
+  }
+  .panel {
+    @apply rounded-xl border border-border bg-card;
   }
 }
 

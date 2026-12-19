@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
-  BarChart3,
   BookOpenCheck,
   CheckCircle2,
   ClipboardList,
   FileWarning,
-  Filter,
   KeyRound,
   ListChecks,
   PenLine,
@@ -14,6 +12,7 @@ import {
   RefreshCw,
   ScanLine,
   Search,
+  ShieldCheck,
   Sigma,
   Sparkles,
   Trash2,
@@ -352,84 +351,73 @@ export default function Scoring() {
       <PageHeader
         eyebrow={
           <>
-            <ScanLine className="size-4" /> Evaluation pipeline
+            <ScanLine className="size-3.5" /> Evaluation
           </>
         }
-        title="Scanning & scoring"
-        description="Hub uploads are resumable and idempotent; answer keys are immutable versions; scores are normalised across shifts before results can open."
+        title="Scanning &amp; scoring"
+        description="Track answer sheet scanning, answer-key versions and normalised scores across shifts."
         actions={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={() => void loadAll(true)} loading={refreshing}>
-              <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} /> Refresh
+            <Button variant="outline" onClick={() => void loadAll(true)} disabled={refreshing}>
+              <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} /> Refresh
             </Button>
-            <Button variant="outline" className="rounded-xl" onClick={() => void normalise()} loading={busy === 'norm'} disabled={!canRun || busy !== null} title={!canRun ? 'Requires admin or controller' : undefined}>
-              <Sigma className="size-4" /> Normalise scores
+            <Button variant="outline" onClick={() => void normalise()} loading={busy === 'norm'} disabled={!canRun || busy !== null} title={!canRun ? 'Requires admin or controller' : undefined}>
+              <Sigma className="size-3.5" /> Normalise scores
             </Button>
-            <Button className="rounded-xl" onClick={() => setReviseKey({ shiftNo: latestKeyByShift[0]?.shiftNo ?? 1 })} disabled={!canExam || latestKeyByShift.length === 0} title={!canExam ? 'Requires admin, controller or examiner' : undefined}>
-              <PenLine className="size-4" /> Revise answer key
+            <Button onClick={() => setReviseKey({ shiftNo: latestKeyByShift[0]?.shiftNo ?? 1 })} disabled={!canExam || latestKeyByShift.length === 0} title={!canExam ? 'Requires admin, controller or examiner' : undefined}>
+              <PenLine className="size-3.5" /> Revise answer key
             </Button>
           </>
         }
       />
 
       {!canRun && (
-        <div className="mt-5 rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-xs text-muted-foreground flex items-center gap-2">
-          <AlertTriangle className="size-4 shrink-0" /> Normalising scores requires admin or controller. {canExam ? 'You can revise and finalise answer keys and submit manual reviews.' : 'Your role has read-only access to scoring.'}
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-[#fafbfc] px-4 py-2.5 text-xs text-muted-foreground">
+          <AlertTriangle className="size-3.5 shrink-0" /> Normalising scores requires admin or controller. {canExam ? 'You can revise and finalise answer keys and submit manual reviews.' : 'Your role has read-only access to scoring.'}
         </div>
       )}
 
-      <div className="grid mt-6 gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Answer sheets"
           value={fmtNumber(sh.total)}
-          icon={<ClipboardList className="size-4" />}
+          icon={<ClipboardList />}
+          tone="primary"
           hint={`${pct(sh.scored, Math.max(1, sh.total))} scored · ${fmtNumber(sh.manualReview)} need review`}
         />
         <StatCard
           label="Scored"
           value={fmtNumber(sh.scored)}
-          icon={<CheckCircle2 className="size-4" />}
+          icon={<CheckCircle2 />}
           tone={sh.total > 0 && sh.scored >= sh.total ? 'success' : 'default'}
-          hint={
-            <span className="inline-flex items-center gap-2">
-              <Progress value={sh.scored} max={Math.max(1, sh.total)} tone={sh.total > 0 && sh.scored >= sh.total ? 'success' : 'primary'} className="w-20" />
-              {sh.absent > 0 ? `${sh.absent} absent` : 'no absentees flagged'}
-            </span>
-          }
+          hint={`${sh.absent > 0 ? `${sh.absent} absent` : 'No absentees flagged'}`}
         />
         <StatCard
           label="Isolated sheets"
           value={fmtNumber(sh.manualReview + sh.invalid)}
-          icon={<FileWarning className="size-4" />}
+          icon={<FileWarning />}
           tone={sh.manualReview + sh.invalid > 0 ? 'warning' : 'default'}
           hint={`${fmtNumber(sh.manualReview)} manual review · ${fmtNumber(sh.invalid)} invalid`}
         />
         <StatCard
           label="Normalisation"
           value={norm ? `v${norm.version}` : '—'}
-          icon={<Sigma className="size-4" />}
+          icon={<Sigma />}
           tone={norm ? 'primary' : 'warning'}
-          hint={
-            norm ? (
-              <>mean {Number(norm.overallMean).toFixed(2)} · σ {Number(norm.overallStddev).toFixed(2)}</>
-            ) : (
-              'Scores have not been normalised yet'
-            )
-          }
+          hint={norm ? <>Mean {Number(norm.overallMean).toFixed(2)} · σ {Number(norm.overallStddev).toFixed(2)}</> : 'Not normalised yet'}
         />
       </div>
 
       {/* evaluation readiness */}
-      <div className="mt-6 grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
-        <Card className="rounded-2xl">
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.12fr_.88fr]">
+        <Card>
           <CardHeader
-            icon={<BarChart3 className="size-4" />}
             title="Sheet progress"
-            description="Each sheet is scored, reviewed or isolated before the publication gate can open."
+            description="Each answer sheet is scored, reviewed or isolated before results can open."
             action={<Badge tone={readyForGate ? 'success' : 'warning'} dot>{readyForGate ? 'Ready for results' : 'In progress'}</Badge>}
           />
           <CardContent>
-            <div className="flex h-3 rounded-full overflow-hidden bg-muted">
+            <div className="flex h-2 overflow-hidden rounded-full bg-slate-100">
               {[
                 { key: 'scored', n: sh.scored, cls: 'bg-emerald-500', label: 'Scored' },
                 { key: 'review', n: sh.manualReview, cls: 'bg-amber-500', label: 'Manual review' },
@@ -440,7 +428,7 @@ export default function Scoring() {
                 <div key={seg.key} className={seg.cls} style={{ width: `${sh.total ? (seg.n / sh.total) * 100 : 0}%` }} title={`${seg.label}: ${seg.n}`} />
               ))}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4">
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
               {[
                 { label: 'Scored', n: sh.scored, dot: 'bg-emerald-500' },
                 { label: 'Manual review', n: sh.manualReview, dot: 'bg-amber-500' },
@@ -450,45 +438,41 @@ export default function Scoring() {
               ].map((s) => (
                 <div key={s.label}>
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className={cn('size-2 rounded-full', s.dot)} /> {s.label}
+                    <span className={cn('size-1.5 rounded-full', s.dot)} /> {s.label}
                   </div>
-                  <div className="font-semibold text-lg tabular mt-0.5">{fmtNumber(s.n)}</div>
+                  <div className="mt-0.5 text-[18px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(s.n)}</div>
                 </div>
               ))}
             </div>
-            <div className="mt-4 rounded-xl border border-border/70 bg-muted/25 p-4">
-              <div className="text-xs font-medium">How normalisation works</div>
-              <div className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
-                Each shift is standardised against its own mean and standard deviation, then mapped onto the overall mean and spread
-                so candidates from different shifts compete on the same scale. Scored marks are rounded to 2 decimals. If a shift has
-                zero variance, its candidates receive the overall mean. Every recomputation writes a new immutable version and a
-                revised answer key automatically re-scores and re-normalises its shift.
-              </div>
-            </div>
           </CardContent>
+          <div className="flex items-start gap-2.5 border-t border-border bg-[#fafbfc] px-4 py-3 text-[11.5px] leading-5 text-muted-foreground sm:px-5">
+            <Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" />
+            <span>
+              <span className="font-medium text-slate-700">Marking:</span> +1 for a correct answer, −0.25 for a wrong answer, 0 for blank. Dropped questions award +1 to every candidate in the shift.
+            </span>
+          </div>
         </Card>
 
-        <Card className="rounded-2xl">
+        <Card className="flex flex-col">
           <CardHeader
-            icon={<Sigma className="size-4" />}
             title="Latest normalisation"
             description={norm ? `Version ${norm.version} · ${titleCase(norm.reason || 'normalisation')}` : 'No normalisation version yet'}
             action={norm ? <Badge tone="success">v{norm.version}</Badge> : <Badge tone="warning">Pending</Badge>}
           />
-          <CardContent className="pt-0">
+          <CardContent className="flex-1">
             {norm ? (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-border/70 bg-background/60 p-3.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3">
                     <div className="text-[11px] text-muted-foreground">Overall mean</div>
-                    <div className="font-semibold text-xl tabular mt-0.5">{Number(norm.overallMean).toFixed(2)}</div>
+                    <div className="mt-0.5 text-[20px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">{Number(norm.overallMean).toFixed(2)}</div>
                   </div>
-                  <div className="rounded-xl border border-border/70 bg-background/60 p-3.5">
+                  <div className="rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3">
                     <div className="text-[11px] text-muted-foreground">Overall σ</div>
-                    <div className="font-semibold text-xl tabular mt-0.5">{Number(norm.overallStddev).toFixed(2)}</div>
+                    <div className="mt-0.5 text-[20px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">{Number(norm.overallStddev).toFixed(2)}</div>
                   </div>
                 </div>
-                <div className="rounded-xl border border-border/70 overflow-hidden">
+                <div className="overflow-hidden rounded-lg border border-border">
                   <Table>
                     <thead>
                       <tr>
@@ -503,60 +487,64 @@ export default function Scoring() {
                         .sort(([a], [b]) => Number(a) - Number(b))
                         .map(([shift, st]) => (
                           <tr key={shift}>
-                            <Td>Shift {shift}</Td>
-                            <Td align="right" className="tabular">{Number(st.mean).toFixed(2)}</Td>
-                            <Td align="right" className="tabular">{Number(st.stddev).toFixed(2)}</Td>
-                            <Td align="right" className="tabular">{fmtNumber(st.count)}</Td>
+                            <Td className="py-2.5">Shift {shift}</Td>
+                            <Td align="right" className="py-2.5 tabular">{Number(st.mean).toFixed(2)}</Td>
+                            <Td align="right" className="py-2.5 tabular">{Number(st.stddev).toFixed(2)}</Td>
+                            <Td align="right" className="py-2.5 tabular">{fmtNumber(st.count)}</Td>
                           </tr>
                         ))}
                     </tbody>
                   </Table>
                 </div>
-                <div className="text-[11px] text-muted-foreground">Computed {fmtDateTime(norm.createdAt)}</div>
               </div>
             ) : (
               <EmptyState
-                icon={<Sigma className="size-5" />}
+                icon={<Sigma />}
                 title="Not normalised yet"
-                description="Scored sheets appear here once normalisation runs. A revised key triggers it automatically in the background."
+                description="Run normalisation once sheets are scored. A revised key triggers it again automatically."
                 className="py-8"
               />
             )}
           </CardContent>
+          {norm && (
+            <div className="border-t border-border bg-[#fafbfc] px-4 py-2.5 text-[11px] text-muted-foreground sm:px-5">
+              Each shift is scaled to the overall mean and spread so candidates compete on one scale. Computed {fmtDateTime(norm.createdAt)}.
+            </div>
+          )}
         </Card>
       </div>
 
       {/* answer keys */}
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-7 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-xl tracking-tight flex items-center gap-2">
-            <KeyRound className="size-5 text-muted-foreground" /> Answer keys
+          <h2 className="flex items-center gap-2 text-[16px] font-semibold tracking-[-0.02em] text-slate-900">
+            <KeyRound className="size-4 text-muted-foreground" /> Answer keys
           </h2>
-          <p className="text-sm text-muted-foreground mt-1">Revision creates a new immutable version; old versions are retained for audit and never deleted.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Each shift uses its latest key. Earlier versions stay on record for audit.</p>
         </div>
         {!keysAllowed && (
           <Badge tone="neutral">Your role can view the latest key per shift only</Badge>
         )}
       </div>
 
-      <div className="grid mt-4 gap-4 md:grid-cols-3">
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
         {latestKeyByShift.length === 0 ? (
-          <Card className="rounded-2xl md:col-span-3">
-            <EmptyState icon={<KeyRound className="size-5" />} title="No answer keys yet" description="Seed the demo data or create keys through the scoring service to begin evaluation." />
+          <Card className="md:col-span-3">
+            <EmptyState icon={<KeyRound />} title="No answer keys yet" description="Upload answer keys for each shift to begin evaluation." />
           </Card>
         ) : (
           latestKeyByShift.map((k) => {
             const hist = historyByShift.get(k.shiftNo) ?? [];
             return (
-              <Card key={k.shiftNo} className="rounded-2xl">
-                <CardContent className="p-5">
+              <Card key={k.shiftNo}>
+                <CardContent className="p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="size-10 rounded-xl bg-accent text-accent-foreground flex items-center justify-center">
-                        <BookOpenCheck className="size-5" />
-                      </div>
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
+                        <BookOpenCheck className="size-4" />
+                      </span>
                       <div>
-                        <div className="font-semibold text-base tracking-tight">Shift {k.shiftNo}</div>
+                        <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Shift {k.shiftNo}</div>
                         <div className="text-[11px] text-muted-foreground">Latest key version</div>
                       </div>
                     </div>
@@ -564,40 +552,40 @@ export default function Scoring() {
                       {titleCase(k.status)}
                     </Badge>
                   </div>
-                  <div className="flex items-baseline gap-2 mt-4">
-                    <span className="font-mono font-semibold text-3xl tracking-tight">v{k.version}</span>
+                  <div className="mt-4 flex items-baseline gap-2">
+                    <span className="font-mono text-[26px] font-semibold leading-8 tracking-[-0.03em] text-slate-900">v{k.version}</span>
                     <span className="text-xs text-muted-foreground">150 questions</span>
                   </div>
                   {hist.length > 1 && (
-                    <div className="mt-2 text-[11px] text-muted-foreground">
+                    <div className="mt-1.5 text-[11px] text-muted-foreground">
                       {hist.length} versions retained · latest first: {hist.slice(0, 4).map((h) => `v${h.version}${h.status === 'superseded' ? ' (superseded)' : ''}`).join(', ')}
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-2 mt-4">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     {keysAllowed && hist.length > 0 && (
-                      <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setViewKey(hist[0] ?? null)}>
+                      <Button variant="outline" size="sm" onClick={() => setViewKey(hist[0] ?? null)}>
                         <ListChecks className="size-3.5" /> View questions
                       </Button>
                     )}
                     {canExam && k.status !== 'final' && (
-                      <Button size="sm" className="rounded-lg" onClick={() => setFinaliseShift(k)}>
+                      <Button size="sm" onClick={() => setFinaliseShift(k)}>
                         <CheckCircle2 className="size-3.5" /> Finalise v{k.version}
                       </Button>
                     )}
                     {canExam && (
-                      <Button variant="ghost" size="sm" className="rounded-lg" onClick={() => setReviseKey({ shiftNo: k.shiftNo })}>
+                      <Button variant="ghost" size="sm" onClick={() => setReviseKey({ shiftNo: k.shiftNo })}>
                         <PenLine className="size-3.5" /> Revise
                       </Button>
                     )}
                   </div>
                   {hist.length > 1 && keysAllowed && (
-                    <div className="mt-4 pt-3 border-t border-border/60 space-y-1.5">
+                    <div className="mt-3.5 space-y-1 border-t border-border pt-3">
                       {hist.slice(1, 4).map((h) => (
                         <button
                           key={h.id}
                           type="button"
                           onClick={() => setViewKey(h)}
-                          className="w-full flex items-center justify-between gap-2 text-[11px] text-muted-foreground hover:text-foreground transition-colors rounded-lg px-1.5 py-1 hover:bg-muted/50"
+                          className="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
                         >
                           <span>v{h.version} · {titleCase(h.status)}</span>
                           <span className="tabular">{fmtDateTime(h.createdAt)}</span>
@@ -613,41 +601,51 @@ export default function Scoring() {
       </div>
 
       {/* sheets table */}
-      <Card className="mt-6 rounded-2xl overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-border/60 flex flex-col lg:flex-row lg:items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-semibold text-base tracking-tight flex items-center gap-2">
-              <ClipboardList className="size-4 text-muted-foreground" /> Answer sheet worklist
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Corrupt or unreadable sheets are isolated for manual review and never block sheets behind them.</p>
+      <Card className="mt-4 overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Answer sheet worklist</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">Unreadable sheets are isolated for manual review without holding up the rest.</div>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sheet id, candidate, application no.…" className="pl-9 h-9 w-64 rounded-xl text-xs" />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-none">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Sheet id, candidate, application no.…" className="pl-9 pr-8" aria-label="Search sheets" />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
-            <div className="relative">
-              <Filter className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground z-10" />
-              <Select value={sheetFilter} onChange={(e) => setSheetFilter(e.target.value as SheetFilter)} className="pl-9 h-9 rounded-xl text-xs min-w-[9.5rem]">
-                {SHEET_TABS.map((t) => (
-                  <option key={t.value} value={t.value}>{t.label}</option>
-                ))}
-              </Select>
-            </div>
+            <Select value={sheetFilter} onChange={(e) => setSheetFilter(e.target.value as SheetFilter)} className="min-w-[9.5rem]" aria-label="Filter sheets">
+              {SHEET_TABS.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+            </Select>
           </div>
         </div>
 
         {sheetError ? (
           <ErrorState error={sheetError} onRetry={() => void loadAll(true)} />
         ) : loading && sheets.length === 0 ? (
-          <div className="p-5 space-y-3">
+          <div className="space-y-1 p-4">
             {[0, 1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-9 rounded-lg" />
+              <div key={i} className="flex items-center gap-6 py-2.5">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+                <Skeleton className="ml-auto h-4 w-20" />
+              </div>
             ))}
           </div>
         ) : visibleSheets.length === 0 ? (
           <EmptyState
-            icon={<ClipboardList className="size-5" />}
+            icon={<ClipboardList />}
             title={sheets.length === 0 ? 'No answer sheets in this view' : 'No sheets match your search'}
             description={sheets.length === 0 ? 'Uploads from district hubs will appear here as they are processed.' : 'Try a different sheet id or candidate name.'}
             action={search ? <Button variant="outline" size="sm" onClick={() => setSearch('')}>Clear search</Button> : undefined}
@@ -702,13 +700,13 @@ export default function Scoring() {
                 ))}
               </tbody>
             </Table>
-            <div className="px-5 py-3 border-t border-border/60 text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-[#fafbfc] px-4 py-2.5 text-[11px] text-muted-foreground">
               <span>
                 Showing {fmtNumber(Math.min(visibleSheets.length, 200))} of {fmtNumber(visibleSheets.length)} sheet(s)
                 {sheets.length >= 1000 ? ' · first 1000 loaded' : ''}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="size-3.5 text-primary" /> Scoring rule: +1 correct, −0.25 wrong, 0 blank; dropped questions award +1 to everyone.
+                <ShieldCheck className="size-3.5 text-primary" /> Final keys are locked per shift before results open
               </span>
             </div>
           </>
@@ -812,11 +810,12 @@ export default function Scoring() {
             </div>
           ) : (
             <>
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[11px] text-amber-900 flex items-start gap-2 leading-relaxed">
-                <AlertTriangle className="size-3.5 shrink-0 mt-0.5" />
-                Enter the candidate’s responses exactly as read from the answer sheet: an object keyed by question number (1–150) with
-                values “A”–“F” or <span className="font-mono">null</span> for an unanswered question. Submitting queues the sheet for
-                scoring against the latest final key.
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[11.5px] leading-5 text-amber-900">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  Enter the candidate’s answers as read from the sheet: each question number (1–150) mapped to “A”–“F”, or{' '}
+                  <span className="font-mono">null</span> if left blank. Submitting scores the sheet against the shift’s latest final key.
+                </span>
               </div>
               {reviewDetail && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
@@ -1041,10 +1040,11 @@ function ReviseKeyModal({
           />
         </Field>
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-[11px] text-amber-900 leading-relaxed">
-          <span className="font-medium">What happens after you publish:</span> a new version v+1 becomes the shift’s latest key,
-          previous versions are marked superseded but kept, every answer sheet in the shift is re-scored in the background, and a
-          fresh normalisation version is computed. Until then the publication gate stays closed for any new result revision.
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-[11.5px] leading-5 text-amber-900">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            <span className="font-medium">After publishing:</span> the revision becomes the shift’s current key and every sheet in the shift is re-scored and normalised. Earlier versions stay on record.
+          </span>
         </div>
       </form>
     </Modal>

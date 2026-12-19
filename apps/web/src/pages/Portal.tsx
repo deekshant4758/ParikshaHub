@@ -5,14 +5,12 @@ import {
   ArrowLeft,
   ArrowRight,
   Bell,
-  CalendarDays,
   CheckCircle2,
   Clock3,
   Download,
   FileText,
   History,
   IdCard,
-  Layers,
   LockKeyhole,
   Mail,
   MapPin,
@@ -28,6 +26,7 @@ import { api, apiFetch, qs } from '../lib/api';
 import { cn, fmtDate, fmtDateTime, fmtNumber, inr, statusTone, titleCase } from '../lib/format';
 import {
   Badge,
+  BrandMark,
   Button,
   Card,
   CardContent,
@@ -388,23 +387,19 @@ export default function Portal() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* header */}
-      <header className="sticky top-0 z-40 glass border-b border-border/70">
-        <div className="mx-auto max-w-6xl px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="size-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
-              <Layers className="size-5" />
-            </div>
-            <div className="leading-tight">
-              <div className="font-semibold text-base tracking-tight">ParikshaHub</div>
-              <div className="text-[11px] text-muted-foreground hidden sm:block">Candidate portal</div>
-            </div>
+      <header className="sticky top-0 z-40 border-b border-border bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+          <Link to="/" className="flex items-center gap-2.5">
+            <BrandMark />
+            <span className="text-[15px] font-semibold tracking-[-0.02em] text-slate-900">ParikshaHub</span>
+            <span className="hidden text-[13px] text-muted-foreground sm:inline">/ Candidate portal</span>
           </Link>
-          <div className="flex items-center gap-2.5">
-            <Link to="/" className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mr-1">
+          <div className="flex items-center gap-3">
+            <Link to="/" className="mr-1 hidden items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground sm:inline-flex">
               <ArrowLeft className="size-3.5" /> Home
             </Link>
             <Link to="/login">
-              <Button variant="outline" size="sm" className="rounded-full px-4">
+              <Button variant="outline" size="sm">
                 <LockKeyhole className="size-3.5" /> Staff sign in
               </Button>
             </Link>
@@ -413,30 +408,26 @@ export default function Portal() {
       </header>
 
       {/* hero */}
-      <section className="relative border-b border-border/70 bg-card/40 overflow-hidden">
-        <div className="absolute inset-0 ledger-grid opacity-50 pointer-events-none" />
-        <div className="absolute -top-24 right-0 size-96 rounded-full bg-accent/50 blur-3xl pointer-events-none" />
-        <div className="relative mx-auto max-w-6xl px-5 sm:px-8 py-12 sm:py-16">
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-card px-3 py-1.5 text-[11px] font-medium text-accent-foreground">
-            <ShieldCheck className="size-3.5" /> Saptagiri State Recruitment Board · Recruitment 2026–27
+      <section className="border-b border-border bg-[#f8fafc]">
+        <div className="mx-auto max-w-6xl px-5 py-9 sm:px-8 sm:py-11">
+          <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-primary">
+            <span className="size-1.5 rounded-full bg-primary" /> Saptagiri State Recruitment Board · Recruitment 2026–27
           </div>
-          <h1 className="font-semibold text-3xl sm:text-4xl lg:text-[2.75rem] leading-tight tracking-tight mt-4 max-w-2xl text-balance">
+          <h1 className="mt-3 max-w-2xl text-[30px] font-semibold leading-[1.12] tracking-[-0.035em] text-slate-900 sm:text-[36px]">
             Your exam day, in one place.
           </h1>
-          <p className="text-muted-foreground text-sm sm:text-base mt-3 max-w-xl leading-relaxed text-pretty">
-            Check your fee, centre and admit card status, download your hall ticket, and look up your published result with a
-            clear explanation of any corrections — no password needed.
+          <p className="mt-2.5 max-w-xl text-[13px] leading-6 text-slate-600">
+            Check your centre and admit card status, download your hall ticket, and look up your published result with a clear explanation of any corrections — no password needed.
           </p>
         </div>
       </section>
 
       <main className="flex-1 mx-auto w-full max-w-6xl px-5 sm:px-8 py-8 sm:py-10">
         {!submitted ? (
-          <div className="grid lg:grid-cols-[1fr_1.05fr] gap-8 items-start">
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.05fr]">
             {/* lookup card */}
-            <Card className="rounded-2xl shadow-soft animate-fade-up">
+            <Card className="animate-fade-up">
               <CardHeader
-                icon={<Search className="size-4" />}
                 title="Check your status"
                 description="Enter the application number from your acknowledgement and your date of birth."
               />
@@ -445,7 +436,7 @@ export default function Portal() {
                   <Field label="Application number" hint="e.g. AP-26-100001">
                     <Input
                       autoFocus
-                      className="font-mono uppercase h-11 rounded-xl"
+                      className="h-10 font-mono uppercase"
                       placeholder="AP-26-100001"
                       value={applicationNo}
                       onChange={(e) => setApplicationNo(e.target.value.toUpperCase())}
@@ -454,107 +445,106 @@ export default function Portal() {
                     />
                   </Field>
                   <Field label="Date of birth" hint="As entered on your application">
-                    <Input type="date" className="h-11 rounded-xl" value={dob} onChange={(e) => setDob(e.target.value)} />
+                    <Input type="date" className="h-10" value={dob} onChange={(e) => setDob(e.target.value)} />
                   </Field>
                   {formError && (
-                    <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive flex items-start gap-2">
-                      <AlertTriangle className="size-3.5 shrink-0 mt-0.5" /> {formError}
+                    <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3.5 py-2.5 text-xs leading-5 text-destructive">
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> {formError}
                     </div>
                   )}
-                  <Button type="submit" size="lg" className="w-full rounded-xl" loading={lookingUp} disabled={!applicationNo || !dob}>
+                  <Button type="submit" size="lg" className="w-full" loading={lookingUp} disabled={!applicationNo || !dob}>
                     <Search className="size-4" /> View my status
                   </Button>
                 </form>
 
-                <div className="mt-6 pt-5 border-t border-border/60">
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Exploring the demo?</div>
-                  <div className="mt-2 rounded-xl border border-border/70 bg-muted/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs">
-                      <div className="font-medium">Demo candidate</div>
-                      <div className="font-mono text-[11px] text-muted-foreground mt-0.5">
+                <div className="mt-5 border-t border-border pt-4">
+                  <div className="text-[11px] font-medium text-muted-foreground">Exploring the demo?</div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-slate-800">Demo candidate</div>
+                      <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                         {DEMO_HINT.applicationNo} · DOB {fmtDate(DEMO_HINT.dob)}
                       </div>
                     </div>
-                    <Button type="button" variant="outline" size="sm" className="rounded-lg" onClick={fillDemo}>
+                    <Button type="button" variant="outline" size="sm" onClick={fillDemo}>
                       Use demo details
                     </Button>
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-2.5 leading-relaxed">
-                    Demo data includes 72 simulated candidates, so feel free to try a few. Real candidates receive these details on
-                    their acknowledgement.
+                  <div className="mt-2.5 text-[11px] leading-5 text-muted-foreground">
+                    Seeded with demo candidates — try a few. Real candidates receive these details on their acknowledgement.
                   </div>
                 </div>
               </CardContent>
             </Card>
 
             {/* what you can do */}
-            <div className="grid gap-4 animate-fade-up [animation-delay:100ms]">
-              {[
-                {
-                  icon: IdCard,
-                  title: 'Know your admit card status',
-                  body: 'See whether your hall ticket is queued, generated or replaced — and download the latest valid PDF the moment it is ready.',
-                  points: ['Active card version & issued date', 'Old cards are invalidated on reissue', 'Download PDF any time'],
-                },
-                {
-                  icon: Trophy,
-                  title: 'Look up your result',
-                  body: 'See your rank, normalised marks and a plain-language explanation whenever a revised key or normalisation changes your marks.',
-                  points: ['Same revision for everyone at the announced minute', 'Mark changes shown step by step', 'Full history of published revisions'],
-                },
-                {
-                  icon: Bell,
-                  title: 'See how we reached you',
-                  body: 'Every alert is sent on SMS first, then WhatsApp, then email until one reaches you — and never twice on the same channel.',
-                  points: ['SMS → WhatsApp → email fallback', 'Delivery status for each attempt', 'No duplicate messages'],
-                },
-              ].map((f) => (
-                <Card key={f.title} className="rounded-2xl">
-                  <CardContent className="p-5 flex items-start gap-4">
-                    <div className="size-10 rounded-xl bg-accent text-accent-foreground flex items-center justify-center shrink-0">
-                      <f.icon className="size-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="font-semibold text-base tracking-tight">{f.title}</h2>
-                      <p className="text-sm text-muted-foreground leading-relaxed mt-1">{f.body}</p>
-                      <ul className="mt-3 space-y-1.5">
-                        {f.points.map((p) => (
-                          <li key={p} className="text-xs text-muted-foreground flex items-center gap-2">
-                            <CheckCircle2 className="size-3.5 text-primary shrink-0" /> {p}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <Card className="animate-fade-up [animation-delay:100ms]">
+              <CardHeader
+                title="What you can check here"
+                description="Everything a candidate needs after applying — no account required."
+              />
+              <CardContent className="pt-0">
+                <ul className="divide-y divide-border border-t border-border">
+                  {[
+                    {
+                      icon: IdCard,
+                      title: 'Admit card status',
+                      body: 'See whether your hall ticket is queued, generated or replaced, and download the latest valid PDF the moment it is ready.',
+                    },
+                    {
+                      icon: Trophy,
+                      title: 'Result & merit rank',
+                      body: 'See your rank and normalised marks with a plain-language note whenever a revised key or normalisation changes your marks.',
+                    },
+                    {
+                      icon: Bell,
+                      title: 'Messages sent to you',
+                      body: 'Every alert is attempted on SMS, then WhatsApp, then email — and never duplicated on the same channel.',
+                    },
+                  ].map((f) => (
+                    <li key={f.title} className="flex items-start gap-3.5 py-4 first:pt-4 last:pb-1">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                        <f.icon className="size-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold tracking-[-0.01em] text-slate-900">{f.title}</div>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{f.body}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3 text-[11.5px] leading-5 text-muted-foreground">
+                  <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                  Your lookup uses your application number and date of birth only. Marks and contact details are never shown without both.
+                </div>
+              </CardContent>
+            </Card>
           </div>
         ) : (
-          <div className="space-y-6 animate-fade-in">
+          <div className="animate-fade-in space-y-5">
             {/* verified identity bar */}
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card px-5 py-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="size-11 rounded-2xl bg-accent text-accent-foreground flex items-center justify-center shrink-0">
-                  <UserRound className="size-5" />
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3.5 sm:px-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                  <UserRound className="size-4" />
+                </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="font-semibold text-lg tracking-tight truncate">{card?.applicant.name ?? 'Candidate'}</div>
+                    <div className="truncate text-[15px] font-semibold tracking-[-0.01em] text-slate-900">{card?.applicant.name ?? 'Candidate'}</div>
                     <Badge tone="success" dot>
-                      <ShieldCheck className="size-3" /> Verified
+                      Verified
                     </Badge>
                   </div>
-                  <div className="text-xs text-muted-foreground mt-0.5 font-mono">
+                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                     {submitted.applicationNo} · DOB {fmtDate(submitted.dob)}
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Button variant="outline" size="sm" className="rounded-lg" onClick={() => void Promise.all([loadCard(true), tab === 'result' ? loadResult() : Promise.resolve(), tab === 'notifications' ? loadNotifications() : Promise.resolve()])}>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => void Promise.all([loadCard(true), tab === 'result' ? loadResult() : Promise.resolve(), tab === 'notifications' ? loadNotifications() : Promise.resolve()])}>
                   <RefreshCw className={cn('size-3.5', (cardLoading || resultLoading || notifLoading) && 'animate-spin')} /> Refresh
                 </Button>
-                <Button variant="ghost" size="sm" className="rounded-lg" onClick={resetLookup}>
+                <Button variant="ghost" size="sm" onClick={resetLookup}>
                   Check another application
                 </Button>
               </div>
@@ -578,10 +568,9 @@ export default function Portal() {
 
             {/* ------------------------------ Admit card tab ------------------------------ */}
             {tab === 'admit-card' && (
-              <div className="grid lg:grid-cols-[1.15fr_.85fr] gap-5 items-start">
-                <Card className="rounded-2xl">
+              <div className="grid items-start gap-4 lg:grid-cols-[1.15fr_.85fr]">
+                <Card>
                   <CardHeader
-                    icon={<IdCard className="size-4" />}
                     title="Admit card"
                     description="Your hall ticket is issued only after your fee is confirmed and a seat is allocated."
                     action={
@@ -600,65 +589,65 @@ export default function Portal() {
                   />
                   <CardContent>
                     {cardLoading && !card ? (
-                      <div className="space-y-4">
-                        <Skeleton className="h-24 rounded-2xl" />
-                        <Skeleton className="h-32 rounded-2xl" />
+                      <div className="space-y-3">
+                        <Skeleton className="h-20 rounded-lg" />
+                        <Skeleton className="h-28 rounded-lg" />
                       </div>
                     ) : cardError ? (
                       <ErrorState error={cardError} onRetry={() => void loadCard()} />
                     ) : card ? (
-                      <div className="space-y-5">
+                      <div className="space-y-4">
                         {/* journey checklist */}
-                        <div className="grid sm:grid-cols-3 gap-3">
+                        <div className="grid gap-2.5 sm:grid-cols-3">
                           {[
                             {
                               label: 'Fee',
                               value: card.feeStatus === 'paid' ? 'Paid' : card.feeStatus === 'waived' ? 'Waived' : titleCase(card.feeStatus),
                               ok: card.feeStatus === 'paid' || card.feeStatus === 'waived',
-                              icon: <CheckCircle2 className="size-4" />,
+                              icon: <CheckCircle2 className="size-3.5" />,
                             },
                             {
                               label: 'Seat allocated',
                               value: card.allocation ? `${card.allocation.centreCode} · Shift ${card.allocation.shiftNo}` : 'Pending',
                               ok: Boolean(card.allocation),
-                              icon: <MapPin className="size-4" />,
+                              icon: <MapPin className="size-3.5" />,
                             },
                             {
                               label: 'Admit card',
                               value: card.card ? `Version ${card.card.version}` : card.generation ? titleCase(card.generation.status) : 'Pending',
                               ok: Boolean(card.card),
-                              icon: <IdCard className="size-4" />,
+                              icon: <IdCard className="size-3.5" />,
                             },
                           ].map((s) => (
                             <div
                               key={s.label}
                               className={cn(
-                                'rounded-xl border p-3.5',
-                                s.ok ? 'border-emerald-200/80 bg-emerald-50/50' : 'border-border/70 bg-muted/30',
+                                'rounded-lg border p-3',
+                                s.ok ? 'border-emerald-200 bg-emerald-50/50' : 'border-border bg-[#fafbfc]',
                               )}
                             >
-                              <div className={cn('flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider', s.ok ? 'text-emerald-700' : 'text-muted-foreground')}>
+                              <div className={cn('flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em]', s.ok ? 'text-emerald-700' : 'text-muted-foreground')}>
                                 {s.icon} {s.label}
                               </div>
-                              <div className="font-medium text-sm mt-1.5">{s.value}</div>
+                              <div className="mt-1 text-[13px] font-medium text-slate-900">{s.value}</div>
                             </div>
                           ))}
                         </div>
 
                         {card.card ? (
                           <>
-                            <div className="rounded-2xl border border-border/70 overflow-hidden">
-                              <div className="bg-[#0d1926] text-white px-5 py-4 flex items-center justify-between gap-4">
-                                <div>
-                                  <div className="text-[11px] uppercase tracking-wider text-sky-300 font-medium">Hall ticket</div>
-                                  <div className="font-semibold text-lg tracking-tight mt-0.5">{card.applicant.name}</div>
+                            <div className="overflow-hidden rounded-xl border border-border">
+                              <div className="flex items-center justify-between gap-4 bg-[#0f2744] px-4 py-3.5 text-white sm:px-5">
+                                <div className="min-w-0">
+                                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-sky-300">Hall ticket</div>
+                                  <div className="mt-0.5 truncate text-[15px] font-semibold tracking-[-0.01em]">{card.applicant.name}</div>
                                 </div>
-                                <div className="text-right">
-                                  <div className="text-[11px] text-slate-400">Version</div>
-                                  <div className="font-mono font-semibold text-xl">v{card.card.version}</div>
+                                <div className="shrink-0 text-right">
+                                  <div className="text-[10.5px] text-slate-400">Version</div>
+                                  <div className="font-mono text-lg font-semibold leading-6">v{card.card.version}</div>
                                 </div>
                               </div>
-                              <div className="p-5 grid sm:grid-cols-2 gap-x-6 gap-y-4">
+                              <div className="grid gap-x-6 gap-y-3.5 p-4 sm:grid-cols-2 sm:p-5">
                                 {[
                                   ['Application number', card.applicant.applicationNo, true],
                                   ['Issued on', fmtDateTime(card.card.issuedAt)],
@@ -668,55 +657,53 @@ export default function Portal() {
                                 ].map(([k, v, mono]) => (
                                   <div key={k as string}>
                                     <div className="text-[11px] text-muted-foreground">{k}</div>
-                                    <div className={cn('text-sm font-medium mt-0.5', mono && 'font-mono')}>{v}</div>
+                                    <div className={cn('mt-0.5 text-[13px] font-medium text-slate-900', mono && 'font-mono')}>{v}</div>
                                   </div>
                                 ))}
                               </div>
-                              <div className="px-5 py-3.5 bg-muted/40 border-t border-border/60 flex flex-wrap items-center justify-between gap-3">
-                                <div className="text-[11px] text-muted-foreground leading-relaxed max-w-sm">
-                                  Carry this admit card with a photo ID. The QR code on the PDF is checked at the centre; replaced
-                                  versions stop working immediately.
+                              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-[#fafbfc] px-4 py-3 sm:px-5">
+                                <div className="max-w-md text-[11px] leading-5 text-muted-foreground">
+                                  Carry this admit card with a photo ID. The QR code on the PDF is checked at the centre; replaced versions stop working immediately.
                                 </div>
-                                <Button className="rounded-xl" loading={downloading} onClick={() => void downloadPdf()}>
-                                  <Download className="size-4" /> Download PDF
+                                <Button loading={downloading} onClick={() => void downloadPdf()}>
+                                  <Download className="size-3.5" /> Download PDF
                                 </Button>
                               </div>
                             </div>
                             {card.allocation && card.card.photoVersion !== card.applicant.photoVersion && (
-                              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 flex items-start gap-2">
-                                <AlertTriangle className="size-3.5 shrink-0 mt-0.5" />
-                                Your photo was updated after this card was issued. A fresh card is being generated automatically; the
-                                version above remains valid until the new one replaces it.
+                              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs leading-5 text-amber-900">
+                                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                                Your photo was updated after this card was issued. A fresh card is being generated automatically; the version above remains valid until the new one replaces it.
                               </div>
                             )}
                           </>
                         ) : (
-                          <div className="rounded-2xl border border-dashed border-border bg-muted/20 px-5 py-8 text-center">
+                          <div className="rounded-xl border border-dashed border-border bg-[#fafbfc] px-5 py-7 text-center">
                             {card.generation ? (
                               <>
-                                <div className="mx-auto size-11 rounded-2xl bg-accent text-accent-foreground flex items-center justify-center">
-                                  {polling ? <RefreshCw className="size-5 animate-spin" /> : <Clock3 className="size-5" />}
+                                <div className="mx-auto flex size-9 items-center justify-center rounded-lg bg-accent text-primary">
+                                  {polling ? <RefreshCw className="size-4 animate-spin" /> : <Clock3 className="size-4" />}
                                 </div>
-                                <div className="font-semibold text-base mt-3">
+                                <div className="mt-3 text-[14px] font-semibold text-slate-900">
                                   Your admit card is {titleCase(card.generation.status)}
                                 </div>
-                                <div className="text-xs text-muted-foreground mt-1.5 max-w-md mx-auto leading-relaxed">
+                                <div className="mx-auto mt-1.5 max-w-md text-xs leading-5 text-muted-foreground">
                                   {card.generation.kind === 'reissue' || card.generation.kind === 'urgent'
                                     ? 'A reissued card is being prepared in the urgent lane. This page checks quietly for updates.'
                                     : 'Cards are generated in bulk in the background. This page checks quietly for updates.'}
                                   {polling && ' Checking now…'}
                                 </div>
-                                <div className="text-[11px] text-muted-foreground mt-3">
+                                <div className="mt-3 text-[11px] text-muted-foreground">
                                   Batch {card.generation.batchId.slice(0, 8)}… · {titleCase(card.generation.kind)} · batch {titleCase(card.generation.batchStatus)}
                                 </div>
                               </>
                             ) : (
                               <>
-                                <div className="mx-auto size-11 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center">
-                                  <IdCard className="size-5" />
+                                <div className="mx-auto flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                                  <IdCard className="size-4" />
                                 </div>
-                                <div className="font-semibold text-base mt-3">No admit card yet</div>
-                                <div className="text-xs text-muted-foreground mt-1.5 max-w-md mx-auto leading-relaxed">
+                                <div className="mt-3 text-[14px] font-semibold text-slate-900">No admit card yet</div>
+                                <div className="mx-auto mt-1.5 max-w-md text-xs leading-5 text-muted-foreground">
                                   {card.feeStatus !== 'paid' && card.feeStatus !== 'waived'
                                     ? 'Your fee is not confirmed yet. Once payment is confirmed and a seat is allocated, the board generates your admit card.'
                                     : !card.allocation
@@ -734,19 +721,18 @@ export default function Portal() {
 
                 <div className="space-y-4">
                   {card?.lastInvalidated && (
-                    <Card className="rounded-2xl border-amber-200/80 bg-amber-50/40">
+                    <Card className="border-amber-200 bg-amber-50/40">
                       <CardContent className="p-4">
                         <div className="flex items-start gap-3">
-                          <div className="size-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
                             <History className="size-4" />
-                          </div>
+                          </span>
                           <div className="min-w-0">
-                            <div className="font-medium text-sm">Earlier card version replaced</div>
-                            <div className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                            <div className="text-[13px] font-semibold text-slate-900">Earlier card version replaced</div>
+                            <div className="mt-1 text-xs leading-5 text-slate-600">
                               Version {card.lastInvalidated.version} was invalidated{' '}
                               {card.lastInvalidated.invalidatedAt ? `on ${fmtDateTime(card.lastInvalidated.invalidatedAt)}` : ''}
-                              {card.lastInvalidated.reason ? ` — ${titleCase(card.lastInvalidated.reason)}` : ''}. Only the active
-                              version is accepted at the exam centre.
+                              {card.lastInvalidated.reason ? ` — ${titleCase(card.lastInvalidated.reason)}` : ''}. Only the active version is accepted at the exam centre.
                             </div>
                           </div>
                         </div>
@@ -754,9 +740,9 @@ export default function Portal() {
                     </Card>
                   )}
 
-                  <Card className="rounded-2xl">
-                    <CardHeader icon={<CalendarDays className="size-4" />} title="Exam day checklist" />
-                    <CardContent className="pt-0 space-y-3">
+                  <Card>
+                    <CardHeader title="Exam day checklist" />
+                    <CardContent className="space-y-3">
                       {[
                         { title: 'Download & print the latest card', body: 'Only the active version with the current photo is valid at the centre.' },
                         { title: 'Bring a photo ID', body: 'The name and application number must match your admit card.' },
@@ -764,19 +750,21 @@ export default function Portal() {
                         { title: 'Accessible seating or scribe', body: 'If requested on your application, the centre makes the arrangement — carry supporting documents if advised.' },
                       ].map((c) => (
                         <div key={c.title} className="flex gap-2.5">
-                          <CheckCircle2 className="size-4 text-primary shrink-0 mt-0.5" />
+                          <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary" />
                           <div>
-                            <div className="text-xs font-medium">{c.title}</div>
-                            <div className="text-[11px] text-muted-foreground leading-relaxed mt-0.5">{c.body}</div>
+                            <div className="text-xs font-medium text-slate-800">{c.title}</div>
+                            <div className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{c.body}</div>
                           </div>
                         </div>
                       ))}
                     </CardContent>
                   </Card>
 
-                  <div className="rounded-2xl border border-border/70 bg-muted/30 px-4 py-3.5 text-[11px] text-muted-foreground leading-relaxed">
-                    <span className="font-medium text-foreground">Privacy:</span> this lookup needs both your application number and
-                    date of birth, and does not show your marks, contact details or payment information.
+                  <div className="flex items-start gap-2.5 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3 text-[11px] leading-5 text-muted-foreground">
+                    <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                    <span>
+                      <span className="font-medium text-slate-700">Privacy:</span> this lookup needs both your application number and date of birth, and does not show your contact details or payment information.
+                    </span>
                   </div>
                 </div>
               </div>
@@ -784,20 +772,20 @@ export default function Portal() {
 
             {/* ------------------------------ Result tab ------------------------------ */}
             {tab === 'result' && (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 {resultLoading && !result ? (
-                  <div className="grid lg:grid-cols-[1.1fr_.9fr] gap-5">
-                    <Skeleton className="h-72 rounded-2xl" />
-                    <Skeleton className="h-72 rounded-2xl" />
+                  <div className="grid items-start gap-4 lg:grid-cols-[1.1fr_.9fr]">
+                    <Skeleton className="h-72 rounded-xl" />
+                    <Skeleton className="h-72 rounded-xl" />
                   </div>
                 ) : resultError ? (
-                  <Card className="rounded-2xl">
+                  <Card>
                     <ErrorState error={resultError} onRetry={() => void loadResult()} />
                   </Card>
                 ) : resultStatusMessage ? (
-                  <Card className="rounded-2xl">
+                  <Card>
                     <EmptyState
-                      className="py-16"
+                      className="py-14"
                       icon={result?.status === 'not_published' ? <Clock3 className="size-5" /> : <FileText className="size-5" />}
                       title={resultStatusMessage.title}
                       description={resultStatusMessage.body}
@@ -810,71 +798,69 @@ export default function Portal() {
                   </Card>
                 ) : result && result.status === 'published' && result.result ? (
                   <>
-                    <div className="grid lg:grid-cols-[1.1fr_.9fr] gap-5 items-start">
-                      <Card className="rounded-2xl overflow-hidden">
-                        <div className="relative bg-[#0d1926] text-white px-6 py-6 overflow-hidden">
-                          <div className="absolute inset-0 ledger-grid opacity-[0.08]" />
-                          <div className="absolute -right-10 -top-16 size-56 rounded-full bg-primary/40 blur-3xl" />
-                          <div className="relative flex flex-wrap items-start justify-between gap-4">
+                    <div className="grid items-start gap-4 lg:grid-cols-[1.1fr_.9fr]">
+                      <Card className="overflow-hidden">
+                        <div className="relative overflow-hidden bg-[#0f2744] px-5 py-5 text-white sm:px-6">
+                          <div className="flex flex-wrap items-start justify-between gap-4">
                             <div>
-                              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-300 uppercase tracking-wider">
+                              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-sky-300">
                                 <Trophy className="size-3.5" /> Published result
                               </div>
-                              <div className="text-sm text-slate-300 mt-3">Revision {result.revisionNo}</div>
-                              <div className="font-semibold text-2xl tracking-tight mt-1">{result.candidate?.name}</div>
-                              <div className="font-mono text-xs text-slate-400 mt-1">{result.candidate?.applicationNo}</div>
+                              <div className="mt-3 text-xs text-slate-300">Revision {result.revisionNo}</div>
+                              <div className="mt-0.5 text-xl font-semibold tracking-[-0.02em]">{result.candidate?.name}</div>
+                              <div className="mt-1 font-mono text-[11px] text-slate-400">{result.candidate?.applicationNo}</div>
                             </div>
                             <div className="text-right">
-                              <div className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Merit rank</div>
-                              <div className="font-semibold text-4xl tracking-tight tabular mt-1">#{fmtNumber(result.result.rank)}</div>
-                              <div className="text-[11px] text-slate-400 mt-1">of {fmtNumber(result.result.totalCandidates)} candidates</div>
+                              <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">Merit rank</div>
+                              <div className="mt-1 text-[34px] font-semibold leading-9 tracking-[-0.03em] tabular">#{fmtNumber(result.result.rank)}</div>
+                              <div className="mt-1 text-[11px] text-slate-400">of {fmtNumber(result.result.totalCandidates)} candidates</div>
                             </div>
                           </div>
-                          <div className="relative mt-5 pt-4 border-t border-white/10 flex flex-wrap gap-x-6 gap-y-1.5 text-[11px] text-slate-300">
+                          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-white/10 pt-3.5 text-[11px] text-slate-300">
                             <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5" /> Published {fmtDateTime(result.publishedAt)}</span>
                             <span className="inline-flex items-center gap-1.5"><FileText className="size-3.5" /> Shift {result.result.shiftNo}</span>
                             <span className="inline-flex items-center gap-1.5"><ShieldCheck className="size-3.5" /> Same snapshot for every candidate</span>
                           </div>
                         </div>
-                        <CardContent className="pt-5">
-                          <div className="grid sm:grid-cols-3 gap-3">
-                            <div className="rounded-xl border border-border/70 bg-background/60 p-4">
+                        <CardContent className="pt-4">
+                          <div className="grid gap-2.5 sm:grid-cols-3">
+                            <div className="rounded-lg border border-border bg-[#fafbfc] p-3.5">
                               <div className="text-[11px] text-muted-foreground">Normalised marks</div>
-                              <div className="font-semibold text-2xl tracking-tight tabular mt-1">{Number(result.result.normalisedMarks).toFixed(2)}</div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5">Used for merit</div>
+                              <div className="mt-0.5 text-[22px] font-semibold leading-7 tracking-[-0.02em] text-slate-900 tabular">{Number(result.result.normalisedMarks).toFixed(2)}</div>
+                              <div className="mt-0.5 text-[10.5px] text-muted-foreground">Used for merit</div>
                             </div>
-                            <div className="rounded-xl border border-border/70 bg-background/60 p-4">
+                            <div className="rounded-lg border border-border bg-[#fafbfc] p-3.5">
                               <div className="text-[11px] text-muted-foreground">Raw marks</div>
-                              <div className="font-semibold text-2xl tracking-tight tabular mt-1">{Number(result.result.rawMarks).toFixed(2)}</div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5">Before shift normalisation</div>
+                              <div className="mt-0.5 text-[22px] font-semibold leading-7 tracking-[-0.02em] text-slate-900 tabular">{Number(result.result.rawMarks).toFixed(2)}</div>
+                              <div className="mt-0.5 text-[10.5px] text-muted-foreground">Before shift normalisation</div>
                             </div>
-                            <div className="rounded-xl border border-border/70 bg-background/60 p-4">
+                            <div className="rounded-lg border border-border bg-[#fafbfc] p-3.5">
                               <div className="text-[11px] text-muted-foreground">Wrong answers</div>
-                              <div className="font-semibold text-2xl tracking-tight tabular mt-1">{fmtNumber(result.result.wrongCount)}</div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5">Correct +1 · wrong −0.25</div>
+                              <div className="mt-0.5 text-[22px] font-semibold leading-7 tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(result.result.wrongCount)}</div>
+                              <div className="mt-0.5 text-[10.5px] text-muted-foreground">Correct +1 · wrong −0.25</div>
                             </div>
                           </div>
 
-                          <div className="mt-5 rounded-xl border border-border/70 bg-muted/25 p-4">
-                            <div className="text-xs font-medium">Why this revision exists</div>
-                            <div className="text-xs text-muted-foreground mt-1 leading-relaxed">{result.revisionReason ?? 'Initial result publication.'}</div>
+                          <div className="mt-4 rounded-lg border border-border bg-[#fafbfc] p-4">
+                            <div className="text-xs font-medium text-slate-800">Why this revision exists</div>
+                            <div className="mt-1 text-xs leading-5 text-muted-foreground">{result.revisionReason ?? 'Initial result publication.'}</div>
                             {result.trace && (
-                              <div className="mt-3 pt-3 border-t border-border/60 grid sm:grid-cols-3 gap-3 text-[11px]">
+                              <div className="mt-3 grid gap-3 border-t border-border pt-3 text-[11px] sm:grid-cols-3">
                                 <div>
                                   <div className="text-muted-foreground">Answer key</div>
-                                  <div className="font-medium mt-0.5">
+                                  <div className="mt-0.5 font-medium text-slate-800">
                                     {result.trace.keyVersion ? `Shift ${result.result.shiftNo} · version ${result.trace.keyVersion.version} (${titleCase(result.trace.keyVersion.status)})` : '—'}
                                   </div>
                                 </div>
                                 <div>
                                   <div className="text-muted-foreground">Normalisation</div>
-                                  <div className="font-medium mt-0.5">
+                                  <div className="mt-0.5 font-medium text-slate-800">
                                     {result.trace.normalisationVersion ? `Version ${result.trace.normalisationVersion.version}` : '—'}
                                   </div>
                                 </div>
                                 <div>
                                   <div className="text-muted-foreground">Answer sheet</div>
-                                  <div className="font-mono font-medium mt-0.5 truncate">{result.trace.sheetId}</div>
+                                  <div className="mt-0.5 truncate font-mono font-medium text-slate-800">{result.trace.sheetId}</div>
                                 </div>
                               </div>
                             )}
@@ -884,25 +870,24 @@ export default function Portal() {
 
                       <div className="space-y-4">
                         {/* mark changes */}
-                        <Card className="rounded-2xl">
+                        <Card>
                           <CardHeader
-                            icon={<History className="size-4" />}
                             title="What changed for you"
                             description="Corrections applied to your marks, explained."
                             action={<Badge tone={Array.isArray(markChanges) && markChanges.length > 0 ? 'warning' : 'neutral'}>{Array.isArray(markChanges) ? markChanges.length : 0} change(s)</Badge>}
                           />
                           <CardContent className="pt-0">
                             {Array.isArray(markChanges) && markChanges.length > 0 ? (
-                              <div className="space-y-2.5">
+                              <div className="space-y-2">
                                 {markChanges.map((c, i) => {
                                   const delta = typeof c.delta === 'number' ? c.delta : undefined;
                                   return (
-                                    <div key={i} className="rounded-xl border border-border/70 bg-background/60 p-3.5 text-xs flex items-start justify-between gap-3">
+                                    <div key={i} className="flex items-start justify-between gap-3 rounded-lg border border-border bg-[#fafbfc] p-3 text-xs">
                                       <div className="min-w-0">
-                                        <div className="font-medium">
+                                        <div className="font-medium text-slate-800">
                                           {c.keyVersion != null ? `Answer key version ${c.keyVersion}` : c.questionNo != null ? `Question ${c.questionNo}` : `Correction ${i + 1}`}
                                         </div>
-                                        <div className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                                        <div className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
                                           {c.reason ? titleCase(String(c.reason)) : typeof c.delta === 'number' ? (c.delta >= 0 ? 'Marks increased' : 'Marks reduced') : 'Adjusted in this revision'}
                                         </div>
                                       </div>
@@ -917,17 +902,16 @@ export default function Portal() {
                                 })}
                               </div>
                             ) : (
-                              <div className="rounded-xl border border-dashed border-border px-4 py-5 text-xs text-muted-foreground leading-relaxed">
-                                No mark change was applied to you in this revision. Any future correction that affects your marks will
-                                appear here with its reason.
+                              <div className="rounded-lg border border-dashed border-border px-4 py-5 text-xs leading-5 text-muted-foreground">
+                                No mark change was applied to you in this revision. Any future correction that affects your marks will appear here with its reason.
                               </div>
                             )}
                           </CardContent>
                         </Card>
 
                         {/* revision history */}
-                        <Card className="rounded-2xl">
-                          <CardHeader icon={<FileText className="size-4" />} title="Published revision history" description="Every published snapshot that includes your roll number." />
+                        <Card>
+                          <CardHeader title="Published revision history" description="Every published snapshot that includes your application number." />
                           <CardContent className="pt-0">
                             {history && history.revisions.length > 0 ? (
                               <Table>
@@ -964,13 +948,13 @@ export default function Portal() {
                     </div>
 
                     {history && history.scoreHistory.length > 0 && (
-                      <Card className="rounded-2xl">
+                      <Card className="overflow-hidden">
                         <CardHeader
-                          icon={<History className="size-4" />}
                           title="Scoring history behind your result"
                           description={history.explanation}
                         />
-                        <CardContent className="pt-0">
+                        <CardContent className="px-0 pb-0 sm:px-0">
+                          <div className="border-t border-border">
                           <Table>
                             <thead>
                               <tr>
@@ -997,6 +981,7 @@ export default function Portal() {
                               ))}
                             </tbody>
                           </Table>
+                          </div>
                         </CardContent>
                       </Card>
                     )}
@@ -1007,29 +992,28 @@ export default function Portal() {
 
             {/* ------------------------------ Notifications tab ------------------------------ */}
             {tab === 'notifications' && (
-              <div className="grid lg:grid-cols-[1.15fr_.85fr] gap-5 items-start">
-                <Card className="rounded-2xl">
+              <div className="grid items-start gap-4 lg:grid-cols-[1.15fr_.85fr]">
+                <Card className="overflow-hidden">
                   <CardHeader
-                    icon={<Bell className="size-4" />}
                     title="Messages sent to you"
-                    description="SMS first, then WhatsApp, then email. Each row is one real attempt."
+                    description="Newest first. One row per delivery attempt."
                     action={
-                      <Button variant="outline" size="sm" className="rounded-lg" onClick={() => void loadNotifications()} loading={notifLoading}>
+                      <Button variant="outline" size="sm" onClick={() => void loadNotifications()} loading={notifLoading}>
                         <RefreshCw className="size-3.5" /> Refresh
                       </Button>
                     }
                   />
-                  <CardContent className="pt-0">
+                  <CardContent className="px-0 pb-0 sm:px-0">
                     {notifLoading && !notifications ? (
-                      <div className="space-y-3 py-2">
+                      <div className="space-y-3 border-t border-border p-4 sm:p-5">
                         {[0, 1, 2].map((i) => (
                           <div key={i} className="flex items-start gap-3">
-                            <Skeleton className="size-9 rounded-xl" />
+                            <Skeleton className="size-8 rounded-lg" />
                             <div className="flex-1 space-y-1.5">
                               <Skeleton className="h-3.5 w-48" />
                               <Skeleton className="h-3 w-32" />
                             </div>
-                            <Skeleton className="h-6 w-20 rounded-full" />
+                            <Skeleton className="h-5 w-20 rounded-full" />
                           </div>
                         ))}
                       </div>
@@ -1037,32 +1021,42 @@ export default function Portal() {
                       <ErrorState error={notifError} onRetry={() => void loadNotifications()} />
                     ) : !notifications || notifications.length === 0 ? (
                       <EmptyState
-                        icon={<Bell className="size-5" />}
+                        icon={<Bell />}
                         title="No notifications yet"
-                        description="When an admit card is issued, reissued or results are published, we will try to reach you here."
+                        description="When an admit card is issued, reissued or results are published, attempts to reach you appear here."
                       />
                     ) : (
-                      <div className="divide-y divide-border/60">
+                      <div className="divide-y divide-border border-t border-border">
                         {[...notifications].reverse().map((n) => (
-                          <div key={n.id} className="py-3.5 flex items-start gap-3.5">
-                            <div className={cn('size-9 rounded-xl flex items-center justify-center shrink-0', n.status === 'delivered' ? 'bg-emerald-50 text-emerald-700' : n.status === 'sent' ? 'bg-accent text-accent-foreground' : n.status === 'failed' ? 'bg-red-50 text-red-700' : 'bg-muted text-muted-foreground')}>
+                          <div key={n.id} className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
+                            <span
+                              className={cn(
+                                'flex size-8 shrink-0 items-center justify-center rounded-lg',
+                                n.status === 'delivered'
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : n.status === 'sent'
+                                    ? 'bg-accent text-primary'
+                                    : n.status === 'failed'
+                                      ? 'bg-red-50 text-red-700'
+                                      : 'bg-slate-100 text-slate-500',
+                              )}
+                            >
                               <ChannelIcon channel={n.channel} />
-                            </div>
+                            </span>
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-medium text-sm"><ChannelLabel channel={n.channel} /></span>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span className="text-[13px] font-medium text-slate-900"><ChannelLabel channel={n.channel} /></span>
                                 <span className="text-xs text-muted-foreground">· {titleCase(n.template)}</span>
                               </div>
-                              <div className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+                              <div className="mt-1 text-[11.5px] leading-5 text-muted-foreground">
                                 {n.status === 'delivered'
                                   ? `Delivered ${fmtDateTime(n.deliveredAt ?? n.sentAt)}`
                                   : n.status === 'sent'
                                     ? `Sent ${fmtDateTime(n.sentAt)} · awaiting delivery receipt`
                                     : n.status === 'failed'
-                                      ? `Attempt failed${n.sentAt ? ` ${fmtDateTime(n.sentAt)}` : ''} — next channel will be tried`
+                                      ? `Attempt failed${n.sentAt ? ` ${fmtDateTime(n.sentAt)}` : ''} — the next channel is tried automatically`
                                       : `Queued ${fmtDateTime(n.createdAt)}`}
                               </div>
-                              <div className="font-mono text-[10px] text-muted-foreground/70 mt-1 break-all">{n.eventKey}</div>
                             </div>
                             <Badge tone={statusTone(n.status)} dot>
                               {titleCase(n.status)}
@@ -1075,33 +1069,18 @@ export default function Portal() {
                 </Card>
 
                 <div className="space-y-4">
-                  <Card className="rounded-2xl">
-                    <CardHeader icon={<ShieldCheck className="size-4" />} title="How delivery works" />
-                    <CardContent className="pt-0 space-y-3">
-                      {[
-                        { title: '1 · SMS is tried first', body: 'If the SMS vendor accepts and confirms delivery, we stop there.' },
-                        { title: '2 · WhatsApp next', body: 'No delivery receipt? The same message is attempted on WhatsApp.' },
-                        { title: '3 · Email as the fallback', body: 'If both fail, email is the last channel — so every alert finds a way.' },
-                        { title: '4 · Never twice on one channel', body: 'A unique guard on candidate, channel and event means retries cannot duplicate a message.' },
-                      ].map((s) => (
-                        <div key={s.title} className="flex gap-2.5">
-                          <div className="size-6 rounded-lg bg-muted text-muted-foreground flex items-center justify-center shrink-0">
-                            <CheckCircle2 className="size-3.5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-medium">{s.title}</div>
-                            <div className="text-[11px] text-muted-foreground leading-relaxed mt-0.5">{s.body}</div>
-                          </div>
-                        </div>
-                      ))}
+                  <Card>
+                    <CardHeader title="Not receiving messages?" />
+                    <CardContent className="space-y-3">
+                      <p className="text-xs leading-5 text-muted-foreground">
+                        Alerts are attempted on SMS first, then WhatsApp, then email. If none of them reach you, check that the mobile number and email on your application are correct.
+                      </p>
+                      <div className="flex items-start gap-2.5 rounded-lg border border-border bg-[#fafbfc] px-3.5 py-3 text-[11.5px] leading-5 text-muted-foreground">
+                        <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                        Contact the board helpdesk with your application number and they can update your contact details.
+                      </div>
                     </CardContent>
                   </Card>
-                  {(notifications?.length ?? 0) > 0 && (
-                    <div className="rounded-2xl border border-border/70 bg-muted/30 px-4 py-3.5 text-[11px] text-muted-foreground leading-relaxed">
-                      Not receiving messages? Check that the mobile number and email on your application are correct by contacting
-                      the board helpdesk with your application number.
-                    </div>
-                  )}
                 </div>
               </div>
             )}

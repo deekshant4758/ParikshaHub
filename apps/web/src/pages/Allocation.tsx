@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Accessibility,
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   CircleSlash2,
   Clock3,
-  Hash,
-  Layers,
   MapPin,
   MapPinned,
   Play,
+  Plus,
   RefreshCw,
   Search,
   ShieldAlert,
-  Sparkles,
+  TriangleAlert,
   Users,
+  X,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { can, useAuth } from '../lib/auth';
@@ -26,16 +25,19 @@ import {
   Button,
   Card,
   CardContent,
+  CardHeader,
   EmptyState,
   ErrorState,
-  Field,
   Input,
   Modal,
   PageHeader,
   Progress,
   Skeleton,
   StatCard,
+  Table,
   Tabs,
+  Td,
+  Th,
   useToast,
 } from '../components/ui';
 
@@ -108,7 +110,7 @@ interface CentreGroup {
   accessibleAssigned: number;
 }
 
-type FilterKey = 'all' | 'active' | 'cancelled' | 'attention';
+type FilterKey = 'all' | 'active' | 'attention' | 'cancelled';
 
 export default function Allocation() {
   const { user } = useAuth();
@@ -193,6 +195,23 @@ export default function Allocation() {
     });
   }, [groups, filter, search]);
 
+  const activeGroups = useMemo(() => groups.filter((g) => g.active), [groups]);
+  const cancelledGroups = useMemo(() => groups.filter((g) => !g.active), [groups]);
+
+  const districtRows = useMemo(() => {
+    const map = new Map<string, { district: string; assigned: number; capacity: number; shifts: number }>();
+    for (const g of activeGroups) {
+      const e = map.get(g.district) ?? { district: g.district, assigned: 0, capacity: 0, shifts: 0 };
+      e.assigned += g.assigned;
+      e.capacity += g.capacity;
+      e.shifts += g.shifts.length;
+      map.set(g.district, e);
+    }
+    return [...map.values()]
+      .map((d) => ({ ...d, pct: d.capacity ? Math.round((d.assigned / d.capacity) * 100) : 0 }))
+      .sort((a, b) => b.pct - a.pct || a.district.localeCompare(b.district));
+  }, [activeGroups]);
+
   async function runAllocation() {
     setBusy('run');
     try {
@@ -242,15 +261,19 @@ export default function Allocation() {
   if (loading && !data) {
     return (
       <AppPage>
-        <div className="space-y-6">
-          <Skeleton className="h-20 w-full max-w-xl" />
-          <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
+        <div className="space-y-5">
+          <Skeleton className="h-16 w-full max-w-xl" />
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-[112px] rounded-xl" />
+            ))}
           </div>
-          <Skeleton className="h-44 rounded-2xl" />
-          <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-56 rounded-2xl" />)}
+          <Skeleton className="h-[52px] rounded-xl" />
+          <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+            <Skeleton className="h-[300px] rounded-xl" />
+            <Skeleton className="h-[300px] rounded-xl" />
           </div>
+          <Skeleton className="h-[360px] rounded-xl" />
         </div>
       </AppPage>
     );
@@ -268,321 +291,554 @@ export default function Allocation() {
   const run = data.latestRun;
   const summary = (run?.summary ?? null) as RunSummary | null;
   const hasSummary = Boolean(summary && typeof summary.eligible === 'number');
-  const activeGroups = groups.filter((g) => g.active);
   const accCap = activeGroups.reduce((n, g) => n + g.accessibleCapacity, 0);
   const accAssigned = activeGroups.reduce((n, g) => n + g.accessibleAssigned, 0);
+  const activeShiftCount = activeGroups.reduce((n, g) => n + g.shifts.length, 0);
   const highlight = cancelTarget ? groups.find((g) => g.code === cancelTarget.code) ?? cancelTarget : null;
+
+  const fillPct = pct(ov.allocated, Math.max(1, ov.capacity));
+  const eligiblePct = pct(ov.allocated, Math.max(1, ov.eligible));
 
   return (
     <AppPage>
       <PageHeader
         eyebrow={
           <>
-            <MapPinned className="size-4" /> Centres & capacity
+            <MapPinned className="size-3.5" /> Centres &amp; capacity
           </>
         }
         title="Seat allocation"
-        description="Preference-first, capacity-safe placement. Re-running on the same input reuses the stored run instead of moving seats."
+        description="Preference-first placement across active centres, with accessible seats reserved first."
         actions={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={() => void load()} disabled={loading || busy !== null}>
-              <RefreshCw className={cn('size-4', loading && 'animate-spin')} /> Refresh
+            <Button variant="outline" onClick={() => void load()} disabled={loading || busy !== null}>
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} /> Refresh
             </Button>
-            <Button className="rounded-xl" onClick={() => void runAllocation()} loading={busy === 'run'} disabled={!canRun || busy !== null} title={!canRun ? 'Requires admin or controller' : undefined}>
-              <Play className="size-4" /> Run allocation
+            <Button
+              onClick={() => void runAllocation()}
+              loading={busy === 'run'}
+              disabled={!canRun || busy !== null}
+              title={!canRun ? 'Requires admin or controller' : undefined}
+            >
+              <Play className="size-3.5" /> Run allocation
             </Button>
           </>
         }
       />
 
       {!canRun && (
-        <div className="mt-5 rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-xs text-muted-foreground flex items-center gap-2">
-          <ShieldAlert className="size-4 shrink-0" /> You have read-only access to allocation. Running allocation or cancelling a centre requires admin or controller.
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-[#fafbfc] px-4 py-2.5 text-xs text-muted-foreground">
+          <ShieldAlert className="size-3.5 shrink-0" /> You have read-only access to allocation. Running allocation or cancelling a centre requires admin or controller.
         </div>
       )}
 
-      <div className="grid mt-6 gap-4 grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Eligible candidates" value={fmtNumber(ov.eligible)} icon={<Users className="size-4" />} hint="Applications in the current cycle" />
-        <StatCard label="Allocated" value={fmtNumber(ov.allocated)} icon={<CheckCircle2 className="size-4" />} tone="success" hint={<><span className="font-medium text-emerald-700">{pct(ov.allocated, Math.max(1, ov.eligible))}</span> of eligible candidates</>} />
-        <StatCard label="Unallocated" value={fmtNumber(ov.unallocated)} icon={<CircleSlash2 className="size-4" />} tone={ov.unallocated > 0 ? 'warning' : 'default'} hint={ov.unallocated > 0 ? 'Waitlist or no seat within preferences' : 'Every eligible candidate has a seat'} />
-        <StatCard label="Active capacity" value={fmtNumber(ov.capacity)} icon={<MapPinned className="size-4" />} tone="primary" hint={<>{accAssigned}/{accCap} accessible seats used</>} />
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <StatCard
+          label="Eligible candidates"
+          value={fmtNumber(ov.eligible)}
+          icon={<Users />}
+          tone="primary"
+          hint="Fees confirmed and ready to place"
+        />
+        <StatCard
+          label="Seats allocated"
+          value={fmtNumber(ov.allocated)}
+          icon={<CheckCircle2 />}
+          tone="success"
+          hint={
+            <>
+              <span className="font-medium text-slate-700">{eligiblePct}</span> of eligible candidates ·{' '}
+              <span className="font-medium text-slate-700">{fillPct}</span> of {fmtNumber(ov.capacity)} seats
+            </>
+          }
+        />
+        <StatCard
+          label="Unallocated"
+          value={fmtNumber(ov.unallocated)}
+          icon={<TriangleAlert />}
+          tone={ov.unallocated > 0 ? 'warning' : 'default'}
+          hint={ov.unallocated > 0 ? 'No capacity left within their preferences' : 'Every eligible candidate has a seat'}
+        />
+      </div>
+
+      {/* Alert line */}
+      <div className="mt-4 space-y-3">
+        {cancelledGroups.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/60 px-4 py-3.5">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+                <TriangleAlert className="size-3.5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-slate-900">
+                  {cancelledGroups.map((c) => c.code).join(', ')} cancelled — {fmtNumber(ov.unallocated)} candidates unallocated
+                </div>
+                <div className="mt-0.5 text-xs leading-5 text-slate-600">
+                  Affected candidates were reassigned where capacity allowed. Re-run allocation after adding capacity.
+                </div>
+              </div>
+            </div>
+            {canRun && (
+              <Button variant="outline" size="sm" className="shrink-0 bg-white" onClick={() => void runAllocation()} loading={busy === 'run'} disabled={busy !== null}>
+                <Play className="size-3" /> Re-run allocation
+              </Button>
+            )}
+          </div>
+        ) : ov.unallocated > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3.5">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                <TriangleAlert className="size-3.5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-slate-900">{fmtNumber(ov.unallocated)} candidates are waiting for a seat</div>
+                <div className="mt-0.5 text-xs leading-5 text-slate-600">
+                  Their preference list was exhausted at current centre capacity. Add seats to a preferred district and re-run allocation.
+                </div>
+              </div>
+            </div>
+            <a href="#centres" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">
+              Review centres <ArrowRight className="size-3.5" />
+            </a>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+              <div className="text-[13px] text-slate-700">
+                <span className="font-semibold text-slate-900">Every eligible candidate has a seat.</span> No centre is cancelled and no shift is over capacity.
+              </div>
+            </div>
+            <span className="text-[11px] text-muted-foreground">{activeGroups.length} active centres · {activeShiftCount} shifts</span>
+          </div>
+        )}
       </div>
 
       {lastAction && (
-        <div className={cn('mt-6 rounded-2xl border px-5 py-4 flex flex-wrap items-start justify-between gap-4 animate-fade-up', lastAction.kind === 'cancel' ? 'border-amber-200 bg-amber-50/70' : 'border-emerald-200 bg-emerald-50/60')}>
-          <div className="flex items-start gap-3">
-            <div className={cn('size-9 rounded-xl flex items-center justify-center shrink-0', lastAction.kind === 'cancel' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')}>
-              {lastAction.kind === 'cancel' ? <AlertTriangle className="size-4" /> : <Sparkles className="size-4" />}
-            </div>
-            <div>
-              <div className="font-semibold text-sm">{lastAction.kind === 'cancel' ? 'Centre cancellation processed' : 'Allocation run recorded'}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">{lastAction.text}</div>
-              {lastAction.details && <div className="text-[11px] text-muted-foreground mt-1">{lastAction.details}</div>}
+        <div
+          className={cn(
+            'mt-4 flex flex-wrap items-start justify-between gap-3 rounded-xl border px-4 py-3 animate-fade-up',
+            lastAction.kind === 'cancel' ? 'border-amber-200 bg-amber-50/60' : 'border-emerald-200 bg-emerald-50/60',
+          )}
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            {lastAction.kind === 'cancel' ? (
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-700" />
+            ) : (
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+            )}
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-900">
+                {lastAction.kind === 'cancel' ? 'Centre cancellation processed' : 'Allocation run recorded'}
+              </div>
+              <div className="mt-0.5 text-xs leading-5 text-slate-600">{lastAction.text}</div>
+              {lastAction.details && <div className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{lastAction.details}</div>}
             </div>
           </div>
-          <button type="button" className="text-xs font-medium text-muted-foreground hover:text-foreground" onClick={() => setLastAction(null)}>
-            Dismiss
+          <button type="button" className="rounded p-1 text-muted-foreground hover:text-foreground" aria-label="Dismiss" onClick={() => setLastAction(null)}>
+            <X className="size-3.5" />
           </button>
         </div>
       )}
 
-      {/* latest run */}
-      <Card className="mt-6 rounded-2xl">
-        <CardContent className="p-5">
-          {run ? (
-            <div className="grid lg:grid-cols-[1.15fr_1fr_1fr] gap-6">
-              <div>
-                <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
-                  <Hash className="size-3.5" /> Latest allocation run
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 mt-2">
-                  <span className="font-mono font-semibold text-lg tracking-tight">{run.runNo}</span>
-                  <Badge tone={statusTone(run.status)} dot>{titleCase(run.status)}</Badge>
-                </div>
-                <div className="text-xs text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" /> {fmtDateTime(run.completedAt ?? run.createdAt)}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground/80" title={run.inputHash}>hash {run.inputHash ? `${run.inputHash.slice(0, 16)}…` : '—'}</span>
-                </div>
-                <div className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
-                  Re-running with identical candidate and capacity data reuses this run and returns the same seat assignments.
-                </div>
-              </div>
-
-              <div>
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Preference outcome</div>
-                {hasSummary ? (
-                  <>
-                    <div className="flex h-2.5 rounded-full overflow-hidden bg-muted mt-3">
-                      <div className="bg-primary" style={{ width: `${(summary!['byPreference']['1'] / Math.max(1, summary!.allocated)) * 100}%` }} />
-                      <div className="bg-sky-500" style={{ width: `${(summary!['byPreference']['2'] / Math.max(1, summary!.allocated)) * 100}%` }} />
-                      <div className="bg-sky-300" style={{ width: `${(summary!['byPreference']['3'] / Math.max(1, summary!.allocated)) * 100}%` }} />
-                      <div className="bg-amber-300" style={{ width: `${(summary!.byPreference.fallback / Math.max(1, summary!.allocated)) * 100}%` }} />
+      {/* Capacity + rules */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+        <Card className="flex flex-col">
+          <CardHeader
+            title="Centre capacity"
+            description="Seats filled against sanctioned capacity by district."
+            action={
+              <Badge tone={ov.capacity > 0 && ov.allocated >= ov.capacity ? 'warning' : 'primary'} dot>
+                {fillPct} filled
+              </Badge>
+            }
+          />
+          <CardContent className="flex-1">
+            {districtRows.length === 0 ? (
+              <EmptyState icon={<MapPinned />} title="No active centres" description="Add active centre shifts to start placing candidates." className="py-8" />
+            ) : (
+              <div className="space-y-4">
+                {districtRows.map((d) => {
+                  const full = d.capacity > 0 && d.assigned >= d.capacity;
+                  return (
+                    <div key={d.district} className="grid gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)_128px] sm:items-center sm:gap-4">
+                      <div className="min-w-0">
+                        <div className="truncate text-[12.5px] font-medium text-slate-700">{d.district}</div>
+                        <div className="text-[10.5px] text-muted-foreground">{d.shifts} shift{d.shifts === 1 ? '' : 's'}</div>
+                      </div>
+                      <Progress value={d.assigned} max={Math.max(1, d.capacity)} tone={full ? 'warning' : 'primary'} className="h-1.5" />
+                      <div className="flex items-center justify-between gap-3 text-[11.5px] tabular sm:justify-end">
+                        <span className="font-medium text-slate-700">
+                          {fmtNumber(d.assigned)} / {fmtNumber(d.capacity)}
+                        </span>
+                        <span className={cn('w-9 text-right', full ? 'font-medium text-amber-700' : 'text-muted-foreground')}>{d.pct}%</span>
+                      </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-3 text-xs">
-                      {[
-                        { label: '1st preference', value: summary!['byPreference']['1'], dot: 'bg-primary' },
-                        { label: '2nd preference', value: summary!['byPreference']['2'], dot: 'bg-sky-500' },
-                        { label: '3rd preference', value: summary!['byPreference']['3'], dot: 'bg-sky-300' },
-                        { label: 'Fallback / any', value: summary!.byPreference.fallback, dot: 'bg-amber-300' },
-                      ].map((p) => (
-                        <div key={p.label} className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-1.5 text-muted-foreground"><span className={cn('size-2 rounded-full', p.dot)} /> {p.label}</span>
-                          <span className="font-medium tabular">{fmtNumber(p.value)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <div className="text-xs text-muted-foreground mt-3">No summary recorded for this run.</div>
-                )}
+                  );
+                })}
               </div>
+            )}
+          </CardContent>
+          <div className="grid grid-cols-3 divide-x divide-border border-t border-border bg-[#fafbfc] text-center">
+            <div className="px-3 py-2.5">
+              <div className="text-[15px] font-semibold tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(ov.capacity)}</div>
+              <div className="text-[10.5px] text-muted-foreground">sanctioned seats</div>
+            </div>
+            <div className="px-3 py-2.5">
+              <div className="text-[15px] font-semibold tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(ov.capacity - ov.allocated)}</div>
+              <div className="text-[10.5px] text-muted-foreground">seats available</div>
+            </div>
+            <div className="px-3 py-2.5">
+              <div className="text-[15px] font-semibold tracking-[-0.02em] text-slate-900 tabular">
+                {fmtNumber(accAssigned)} / {fmtNumber(accCap)}
+              </div>
+              <div className="text-[10.5px] text-muted-foreground">accessible seats used</div>
+            </div>
+          </div>
+        </Card>
 
-              <div>
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Accessibility & guardrails</div>
-                <div className="mt-3 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 text-muted-foreground"><Accessibility className="size-3.5" /> Accessible candidates placed</span>
-                    <span className="font-medium tabular">{hasSummary ? `${summary!.accessibleAllocated} / ${summary!.accessibleCandidates}` : '—'}</span>
+        <Card className="flex flex-col">
+          <CardHeader
+            title="Allocation rules"
+            description="Applied in order on every run."
+            action={
+              hasSummary ? (
+                <Badge tone={summary!.overCapacity > 0 ? 'danger' : 'success'} dot>
+                  {summary!.overCapacity > 0 ? `${summary!.overCapacity} over capacity` : 'Capacity safe'}
+                </Badge>
+              ) : undefined
+            }
+          />
+          <CardContent className="flex-1">
+            <ol className="space-y-3.5">
+              {[
+                {
+                  icon: Accessibility,
+                  title: 'Accessible seats first',
+                  body: 'Candidates who requested an accessible seat are placed before general candidates, into reserved seats.',
+                },
+                {
+                  icon: MapPin,
+                  title: 'Preference order',
+                  body: 'Each candidate tries centre preference 1, then 2, then 3 before any fallback district.',
+                },
+                {
+                  icon: ShieldAlert,
+                  title: 'Hard capacity guard',
+                  body: 'No shift is ever filled beyond its sanctioned seats; unplaced candidates stay unallocated.',
+                },
+              ].map((rule, i) => (
+                <li key={rule.title} className="flex gap-3">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                    <rule.icon className="size-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-semibold text-slate-800">
+                      <span className="mr-1.5 font-mono text-[10.5px] font-medium text-muted-foreground">0{i + 1}</span>
+                      {rule.title}
+                    </div>
+                    <div className="mt-0.5 text-[11.5px] leading-4 text-muted-foreground">{rule.body}</div>
                   </div>
-                  <Progress value={hasSummary ? summary!.accessibleAllocated : 0} max={Math.max(1, hasSummary ? summary!.accessibleCandidates : 1)} tone="primary" />
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <span className="text-muted-foreground">Centres over capacity</span>
-                    <Badge tone={hasSummary && summary!.overCapacity > 0 ? 'danger' : 'success'}>{hasSummary ? summary!.overCapacity : '—'}</Badge>
-                  </div>
-                  <div className="text-[11px] text-muted-foreground leading-relaxed">
-                    Accessible seats are reserved first. No active centre shift ever exceeds its sanctioned capacity.
-                  </div>
-                </div>
+                </li>
+              ))}
+            </ol>
+          </CardContent>
+          {hasSummary && (
+            <div className="border-t border-border bg-[#fafbfc] px-4 py-3.5 sm:px-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-muted-foreground">Preference mix · last run</span>
+                <span className="text-[11px] text-muted-foreground tabular">
+                  Accessible {summary!.accessibleAllocated}/{summary!.accessibleCandidates}
+                </span>
+              </div>
+              <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-slate-200/70">
+                <div className="bg-primary" style={{ width: `${(summary!.byPreference['1'] / Math.max(1, summary!.allocated)) * 100}%` }} />
+                <div className="bg-sky-500" style={{ width: `${(summary!.byPreference['2'] / Math.max(1, summary!.allocated)) * 100}%` }} />
+                <div className="bg-sky-300" style={{ width: `${(summary!.byPreference['3'] / Math.max(1, summary!.allocated)) * 100}%` }} />
+                <div className="bg-amber-300" style={{ width: `${(summary!.byPreference.fallback / Math.max(1, summary!.allocated)) * 100}%` }} />
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                {[
+                  { label: '1st', value: summary!.byPreference['1'], dot: 'bg-primary' },
+                  { label: '2nd', value: summary!.byPreference['2'], dot: 'bg-sky-500' },
+                  { label: '3rd', value: summary!.byPreference['3'], dot: 'bg-sky-300' },
+                  { label: 'Fallback', value: summary!.byPreference.fallback, dot: 'bg-amber-300' },
+                ].map((p) => (
+                  <span key={p.label} className="flex items-center gap-1.5">
+                    <span className={cn('size-1.5 rounded-full', p.dot)} /> {p.label}
+                    <span className="ml-auto font-medium text-slate-700 tabular">{fmtNumber(p.value)}</span>
+                  </span>
+                ))}
               </div>
             </div>
-          ) : (
-            <EmptyState icon={<Layers className="size-5" />} title="No allocation run yet" description="Run allocation to place eligible candidates into centre shifts by preference." action={canRun ? <Button size="sm" onClick={() => void runAllocation()} loading={busy === 'run'}><Play className="size-3.5" /> Run allocation</Button> : undefined} />
           )}
-        </CardContent>
-      </Card>
-
-      {/* centre grid toolbar */}
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="font-semibold text-xl tracking-tight">Centres & shifts</h2>
-          <p className="text-sm text-muted-foreground mt-1">Cancelling a centre cancels all of its active shifts; only its candidates are reassigned.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search code, centre or district…" className="pl-9 h-9 w-64 rounded-xl text-xs" />
-          </div>
-          <Tabs
-            value={filter}
-            onChange={(v) => setFilter(v as FilterKey)}
-            tabs={[
-              { value: 'all', label: 'All', count: counts.all },
-              { value: 'active', label: 'Active', count: counts.active },
-              { value: 'attention', label: 'Full / tight', count: counts.attention },
-              { value: 'cancelled', label: 'Cancelled', count: counts.cancelled },
-            ]}
-          />
-        </div>
+        </Card>
       </div>
 
-      {visibleGroups.length === 0 ? (
-        <Card className="mt-4 rounded-2xl">
-          <EmptyState icon={<MapPinned className="size-5" />} title="No centres match this view" description="Try a different filter or clear the search." action={<Button variant="outline" size="sm" onClick={() => { setFilter('all'); setSearch(''); }}>Clear filters</Button>} />
-        </Card>
-      ) : (
-        <div className="grid mt-4 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleGroups.map((g) => {
-            const fill = g.capacity ? Math.round((g.assigned / g.capacity) * 100) : 0;
-            const full = g.active && g.assigned >= g.capacity;
-            const accFull = g.active && g.accessibleCapacity > 0 && g.accessibleAssigned >= g.accessibleCapacity;
-            return (
-              <Card key={g.code} className={cn('rounded-2xl flex flex-col transition-shadow hover:shadow-soft', !g.active && 'bg-muted/30')}>
-                <CardContent className="p-5 flex-1 flex flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div className={cn('size-10 rounded-xl flex items-center justify-center shrink-0', g.active ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground')}>
-                        <MapPin className="size-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] text-muted-foreground">{g.code}</span>
-                          <Badge tone={g.active ? 'success' : 'danger'} dot>{g.active ? 'Active' : 'Cancelled'}</Badge>
-                        </div>
-                        <div className="font-semibold text-base tracking-tight truncate mt-1">{g.name}</div>
-                        <div className="text-xs text-muted-foreground mt-0.5">{g.district} district</div>
-                      </div>
-                    </div>
-                  </div>
+      {/* Centres table */}
+      <Card id="centres" className="mt-4 scroll-mt-20 overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-border p-4 xl:flex-row xl:items-center xl:justify-between">
+          <div>
+            <div className="text-[13.5px] font-semibold tracking-[-0.01em] text-slate-900">Centres &amp; shifts</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              Cancelling a centre closes all of its active shifts and re-seats only its assigned candidates.
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-none">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search code, centre or district…"
+                className="pl-9 pr-8"
+                aria-label="Search centres"
+              />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+            <Tabs
+              value={filter}
+              onChange={(v) => setFilter(v as FilterKey)}
+              tabs={[
+                { value: 'all', label: 'All', count: counts.all },
+                { value: 'active', label: 'Active', count: counts.active },
+                { value: 'attention', label: 'Full or tight', count: counts.attention },
+                { value: 'cancelled', label: 'Cancelled', count: counts.cancelled },
+              ]}
+            />
+          </div>
+        </div>
 
-                  {g.active ? (
-                    <>
-                      <div className="mt-5">
-                        <div className="flex items-baseline justify-between gap-2 mb-2">
-                          <div className="text-sm">
-                            <span className="font-semibold text-xl tracking-tight tabular">{g.assigned}</span>
-                            <span className="text-muted-foreground"> / {g.capacity} seats filled</span>
+        {visibleGroups.length === 0 ? (
+          <EmptyState
+            icon={<MapPinned />}
+            title="No centres match this view"
+            description="Try a different filter or clear the search."
+            action={
+              <Button variant="outline" size="sm" onClick={() => { setFilter('all'); setSearch(''); }}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Centre</Th>
+                <Th className="hidden md:table-cell">District</Th>
+                <Th className="hidden lg:table-cell">Shifts</Th>
+                <Th className="hidden xl:table-cell">Accessible</Th>
+                <Th>Seats filled</Th>
+                <Th className="hidden sm:table-cell">Status</Th>
+                <Th align="right">Action</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleGroups.map((g) => {
+                const fill = g.capacity ? Math.round((g.assigned / g.capacity) * 100) : 0;
+                const full = g.active && g.assigned >= g.capacity;
+                const accFull = g.active && g.accessibleCapacity > 0 && g.accessibleAssigned >= g.accessibleCapacity;
+                return (
+                  <tr key={g.code} className={cn('transition-colors hover:bg-[#f8fafc]', !g.active && 'bg-[#fafbfc]')}>
+                    <Td>
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={cn(
+                            'flex size-8 shrink-0 items-center justify-center rounded-lg',
+                            g.active ? 'bg-accent text-primary' : 'bg-slate-100 text-slate-400',
+                          )}
+                        >
+                          {g.active ? <MapPin className="size-3.5" /> : <CircleSlash2 className="size-3.5" />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className={cn('max-w-[13rem] truncate text-[13px] font-medium', g.active ? 'text-slate-900' : 'text-slate-500 line-through')}>
+                            {g.name}
                           </div>
-                          <span className={cn('font-semibold text-sm tabular', fill >= 100 ? 'text-amber-700' : 'text-foreground')}>{pct(g.assigned, Math.max(1, g.capacity))}</span>
-                        </div>
-                        <Progress value={g.assigned} max={Math.max(1, g.capacity)} tone={fill >= 100 ? 'warning' : 'primary'} className="h-2" />
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground mt-2">
-                          <span>{g.capacity - g.assigned} seat(s) available</span>
-                          <span className={cn(accFull && 'text-amber-700 font-medium')}>
-                            Accessible {g.accessibleAssigned}/{g.accessibleCapacity}
-                          </span>
+                          <div className="font-mono text-[11px] text-muted-foreground">{g.code}</div>
                         </div>
                       </div>
-
-                      <div className="mt-4 rounded-xl border border-border/70 bg-background/50 divide-y divide-border/50">
+                    </Td>
+                    <Td className="hidden whitespace-nowrap text-[12.5px] text-slate-600 md:table-cell">
+                      {g.district}
+                      <div className="text-[11px] text-muted-foreground">{g.shifts.length} shift{g.shifts.length === 1 ? '' : 's'}</div>
+                    </Td>
+                    <Td className="hidden lg:table-cell">
+                      <div className="flex flex-wrap gap-1.5">
                         {g.shifts.map((s) => (
-                          <div key={s.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-[10px] text-muted-foreground">S{s.shiftNo}</span>
-                              <span className="font-medium">Shift {s.shiftNo}</span>
-                              <span className="text-muted-foreground hidden sm:inline">· {s.examDate}</span>
-                            </div>
-                            <span className="tabular">
-                              <span className="font-medium">{s.assigned}</span>
-                              <span className="text-muted-foreground"> / {s.capacity}</span>
+                          <span
+                            key={s.id}
+                            title={`Shift ${s.shiftNo} · ${s.examDate}`}
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] tabular',
+                              s.status === 'active' ? 'border-border bg-white text-slate-600' : 'border-border bg-slate-50 text-slate-400 line-through',
+                            )}
+                          >
+                            S{s.shiftNo}
+                            <span className={cn('font-medium', s.assigned >= s.capacity ? 'text-amber-700' : 'text-slate-800')}>
+                              {s.assigned}/{s.capacity}
                             </span>
-                          </div>
+                          </span>
                         ))}
                       </div>
-                    </>
-                  ) : (
-                    <div className="mt-5 rounded-xl border border-dashed border-border bg-card/60 px-4 py-5 text-center flex-1 flex flex-col items-center justify-center">
-                      <CircleSlash2 className="size-5 text-muted-foreground/70" />
-                      <div className="font-medium text-sm mt-2">Centre cancelled</div>
-                      <div className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                        All {g.shifts.length} shift(s) closed. Previously assigned candidates were reassigned to other active centres or marked unallocated.
+                    </Td>
+                    <Td className="hidden whitespace-nowrap text-[12px] text-slate-600 tabular xl:table-cell">
+                      {g.active ? (
+                        <>
+                          <span className={cn(accFull && 'font-medium text-amber-700')}>
+                            {g.accessibleAssigned} / {g.accessibleCapacity}
+                          </span>
+                          <span className="text-muted-foreground"> reserved</span>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </Td>
+                    <Td>
+                      {g.active ? (
+                        <div className="min-w-[128px] max-w-[180px]">
+                          <div className="flex items-baseline justify-between gap-2 text-[12px] tabular">
+                            <span>
+                              <span className="font-medium text-slate-800">{g.assigned}</span>
+                              <span className="text-muted-foreground"> / {g.capacity}</span>
+                            </span>
+                            <span className={cn('text-[11px]', full ? 'font-medium text-amber-700' : 'text-muted-foreground')}>{fill}%</span>
+                          </div>
+                          <Progress value={g.assigned} max={Math.max(1, g.capacity)} tone={full ? 'warning' : 'primary'} className="mt-1.5 h-1" />
+                        </div>
+                      ) : (
+                        <span className="text-[11.5px] text-muted-foreground">Shifts closed</span>
+                      )}
+                    </Td>
+                    <Td className="hidden whitespace-nowrap sm:table-cell">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge tone={g.active ? 'success' : 'danger'} dot>
+                          {g.active ? 'Active' : 'Cancelled'}
+                        </Badge>
+                        {full && <Badge tone="warning">At capacity</Badge>}
+                        {g.active && accFull && !full && <Badge tone="warning">Accessible full</Badge>}
                       </div>
-                    </div>
-                  )}
+                    </Td>
+                    <Td align="right">
+                      {g.active && canRun ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="border-destructive/25 text-destructive hover:border-destructive/40 hover:bg-destructive/5"
+                          onClick={() => setCancelTarget(g)}
+                          disabled={busy !== null}
+                        >
+                          <CircleSlash2 className="size-3" /> Cancel centre
+                        </Button>
+                      ) : g.active ? (
+                        <span className="text-[11px] text-muted-foreground">Read only</span>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">Closed</span>
+                      )}
+                    </Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        )}
 
-                  <div className="mt-auto pt-4 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <span>{g.shifts.length} shift{g.shifts.length === 1 ? '' : 's'}</span>
-                      {g.active && full && <Badge tone="warning" className="ml-1">At capacity</Badge>}
-                      {g.active && accFull && <Badge tone="warning" className="ml-1">Accessible full</Badge>}
-                    </div>
-                    {g.active && canRun && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="rounded-lg text-destructive border-destructive/25 hover:bg-destructive/5 hover:border-destructive/40"
-                        onClick={() => setCancelTarget(g)}
-                        disabled={busy !== null}
-                      >
-                        <CircleSlash2 className="size-3.5" /> Cancel centre
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 border-t border-border bg-[#fafbfc] px-4 py-3 text-[11px] text-muted-foreground">
+          {run ? (
+            <>
+              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Clock3 className="size-3" />
+                Latest run <span className="font-mono font-medium text-slate-700">{run.runNo}</span>
+                <Badge tone={statusTone(run.status)} dot className="text-[10px]">
+                  {titleCase(run.status)}
+                </Badge>
+                <span>· {fmtDateTime(run.completedAt ?? run.createdAt)}</span>
+              </span>
+              <span className="font-mono text-[10px] text-slate-400" title={run.inputHash}>
+                input hash {run.inputHash ? `${run.inputHash.slice(0, 16)}…` : '—'}
+              </span>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <Plus className="size-3" /> No allocation run recorded yet
+            </span>
+          )}
         </div>
-      )}
+      </Card>
 
       <Modal
         open={cancelTarget !== null}
         onClose={() => { if (busy !== 'cancel') setCancelTarget(null); }}
         title={highlight ? `Cancel centre ${highlight.code}?` : 'Cancel centre?'}
-        description="This is an operational change, not a delete. The centre stops accepting candidates and its active shifts are closed."
+        description="The centre stops accepting candidates and all of its active shifts are closed. This cannot be undone from here."
         size="md"
         footer={
           <>
-            <Button variant="outline" className="rounded-xl" onClick={() => setCancelTarget(null)} disabled={busy === 'cancel'}>
+            <Button variant="outline" onClick={() => setCancelTarget(null)} disabled={busy === 'cancel'}>
               Keep centre active
             </Button>
-            <Button variant="destructive" className="rounded-xl" loading={busy === 'cancel'} onClick={() => void confirmCancel()}>
-              <CircleSlash2 className="size-4" /> Cancel centre & reassign
+            <Button variant="destructive" loading={busy === 'cancel'} onClick={() => void confirmCancel()}>
+              <CircleSlash2 className="size-3.5" /> Cancel centre &amp; reassign
             </Button>
           </>
         }
       >
         {highlight && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-4">
+            <div className="rounded-xl border border-border bg-[#fafbfc] p-4">
               <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="font-medium">{highlight.name}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5">{highlight.code} · {highlight.district} district</div>
+                <div className="min-w-0">
+                  <div className="truncate text-[13px] font-medium text-slate-900">{highlight.name}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    {highlight.code} · {highlight.district} district
+                  </div>
                 </div>
-                <Badge tone="success" dot>{highlight.shifts.length} active shift(s)</Badge>
+                <Badge tone="success" dot>
+                  {highlight.shifts.length} active shift{highlight.shifts.length === 1 ? '' : 's'}
+                </Badge>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-border/70 p-3">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-lg border border-border p-3">
                 <div className="text-[11px] text-muted-foreground">Affected candidates</div>
-                <div className="font-semibold text-xl tabular mt-0.5">{fmtNumber(highlight.assigned)}</div>
+                <div className="mt-0.5 text-[20px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(highlight.assigned)}</div>
               </div>
-              <div className="rounded-xl border border-border/70 p-3">
+              <div className="rounded-lg border border-border p-3">
                 <div className="text-[11px] text-muted-foreground">Seats released</div>
-                <div className="font-semibold text-xl tabular mt-0.5">{fmtNumber(highlight.capacity)}</div>
+                <div className="mt-0.5 text-[20px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">{fmtNumber(highlight.capacity)}</div>
               </div>
-              <div className="rounded-xl border border-border/70 p-3">
+              <div className="rounded-lg border border-border p-3">
                 <div className="text-[11px] text-muted-foreground">Accessible used</div>
-                <div className="font-semibold text-xl tabular mt-0.5">{highlight.accessibleAssigned}/{highlight.accessibleCapacity}</div>
+                <div className="mt-0.5 text-[20px] font-semibold leading-6 tracking-[-0.02em] text-slate-900 tabular">
+                  {highlight.accessibleAssigned}/{highlight.accessibleCapacity}
+                </div>
               </div>
             </div>
             <div>
-              <div className="text-xs font-medium mb-2">What happens next</div>
-              <ul className="space-y-2 text-xs text-muted-foreground">
+              <div className="mb-2 text-xs font-medium text-slate-800">What happens next</div>
+              <ul className="space-y-2 text-xs leading-5 text-muted-foreground">
                 {[
                   'All active shifts at this centre are cancelled together.',
-                  'Only candidates currently assigned here are considered for reassignment, in application-time order and preference order.',
+                  'Only candidates currently assigned here are considered for reassignment, in application-time and preference order.',
                   'Accessible candidates are placed in accessible seats first; if no seat is found they are reported as unallocated.',
                   'Unaffected candidates stay exactly where they are. Every moved candidate gets a reissued admit card and a notification.',
                 ].map((t) => (
                   <li key={t} className="flex items-start gap-2">
-                    <ArrowRight className="size-3.5 text-primary mt-0.5 shrink-0" /> {t}
+                    <ArrowRight className="mt-1 size-3 shrink-0 text-primary" /> {t}
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[11px] text-amber-900 flex items-start gap-2">
-              <AlertTriangle className="size-3.5 shrink-0 mt-0.5" /> Existing admit cards for moved candidates become invalid immediately and new cards are generated ahead of bulk batches.
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[11.5px] leading-4 text-amber-900">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" /> Existing admit cards for moved candidates become invalid immediately and replacements queue ahead of bulk batches.
             </div>
           </div>
         )}
